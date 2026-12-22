@@ -57,7 +57,7 @@ class PhotoLibrary(private val context: Context) {
         val height = (width * bitmap.height / bitmap.width).coerceIn(1, BLUR_WIDTH * 3)
         val pixels = IntArray(width * height)
         bitmap.scale(width, height).getPixels(pixels, 0, width, 0, 0, width, height)
-        Blur.apply(pixels, width, height, radius = 4)
+        Blur.apply(pixels, width, height, radius = BLUR_RADIUS)
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
     }
 
@@ -67,7 +67,11 @@ class PhotoLibrary(private val context: Context) {
         const val WIDTH = 1920f
         const val HEIGHT = 1080f
         const val MAX_SIDE = 2560f
-        const val BLUR_WIDTH = 160
+
+        // Desfoque leve: a foto continua reconhecível atrás dos apps.
+        // Aumentar a largura ou diminuir o raio desfoca menos.
+        const val BLUR_WIDTH = 480
+        const val BLUR_RADIUS = 2
         val EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif")
     }
 }
