@@ -277,6 +277,65 @@ class LauncherTest {
     }
 
     @Test
+    fun `a imagem do PlayStation muda nos ajustes e o jogo recomeca com ela`() {
+        installRetroArch()
+        shadowOf(app).grantPermissions(WRITE_EXTERNAL_STORAGE)
+        val path = rom("ps1/Jogo.cue").path
+        rom("snes/Outro.sfc")
+        val folder = File(Environment.getExternalStorageDirectory(), "RetroArch").apply { mkdirs() }
+        val config = File(folder, "firetvhome.cfg").apply { writeText("video_smooth = \"false\"\nvideo_vsync = \"true\"\n") }
+        val options = File(folder, "firetvhome-opcoes.cfg").apply { writeText("snes9x_region = \"auto\"\n") }
+        fun assertPicture(smooth: Boolean, enhanced: Boolean) {
+            val lines = config.readLines()
+            assertEquals(listOf("video_smooth = \"$smooth\""), lines.filter { it.startsWith("video_smooth") })
+            assertEquals(true, "video_vsync = \"true\"" in lines)
+            assertEquals(true, "core_options_path = \"$options\"" in lines)
+            assertEquals(
+                listOf(
+                    "snes9x_region = \"auto\"",
+                    "pcsx_rearmed_neon_enhancement_enable = \"${if (enhanced) "enabled" else "disabled"}\"",
+                    "pcsx_rearmed_dithering = \"${if (enhanced) "disabled" else "enabled"}\"",
+                ),
+                options.readLines(),
+            )
+        }
+        launcher {
+            openGames()
+            compose.waitUntilAtLeastOneExists(hasContentDescription("PlayStation"), 10_000)
+            press(Key.DirectionRight)
+            press(Key.DirectionCenter)
+            press(Key.DirectionCenter)
+            assertEquals(path, startedRom())
+            assertPicture(smooth = true, enhanced = true)
+
+            // Ao se encerrar, o RetroArch pode regravar o que estava valendo; a nova tentativa corrige.
+            config.writeText(config.readText().replace("video_smooth = \"true\"", "video_smooth = \"false\""))
+            it.returnAfter(Duration.ofSeconds(1))
+            assertEquals(path, startedRom())
+            assertPicture(smooth = true, enhanced = true)
+            it.returnAfter(Duration.ofMinutes(5))
+
+            it.onActivity { activity -> Instrumentation().callActivityOnNewIntent(activity, normal) }
+            compose.waitForIdle()
+            openSettings()
+            compose.onNodeWithText("Usar a imagem original").requestFocus()
+            screenshot("ajustes-imagem")
+            press(Key.DirectionCenter)
+            compose.onNodeWithText("Usar a imagem melhorada").assertIsFocused()
+            it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+
+            described("Jogos").requestFocus()
+            press(Key.DirectionCenter)
+            compose.waitUntilAtLeastOneExists(hasContentDescription("PlayStation"), 10_000)
+            press(Key.DirectionCenter)
+            press(Key.DirectionCenter)
+            assertEquals(path.replace("/Jogo.cue", "/./Jogo.cue"), startedRom())
+            assertPicture(smooth = false, enhanced = false)
+        }
+    }
+
+    @Test
     fun `Home logo depois de abrir um jogo nao o abre de novo`() {
         installRetroArch()
         rom("snes/Jogo.sfc")

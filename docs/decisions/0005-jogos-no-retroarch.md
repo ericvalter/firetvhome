@@ -10,4 +10,6 @@ Data: 2026-12-22
 
 **Configuração:** os jogos abertos pelo launcher usam `/sdcard/RetroArch/firetvhome.cfg`. A configuração original fica em `Android/data`, e na TV o `adb` recebeu `Permission denied` ali, então não havia como indicar a pasta dos perfis de controle. O launcher grava os perfis e essa indicação, o que exige a permissão de gravar no armazenamento. O custo é que ajustes feitos no RetroArch aberto pelo ícone não valem para esses jogos.
 
+**Imagem do PlayStation:** o RetroArch só lê os ajustes ao abrir e pode regravar os arquivos ao fechar. Por isso o launcher os grava imediatamente antes de cada abertura, inclusive na nova tentativa. As opções dos núcleos ficam em um arquivo só, `firetvhome-opcoes.cfg`, para não depender da pasta que o RetroArch usaria. O custo é que a suavização da imagem não pode ser mudada pelo menu dele.
+
 **Consequência:** o launcher não consegue ver quais núcleos estão instalados, porque eles ficam na área privada do RetroArch. Uma versão nova do RetroArch pode mudar essa chamada, que fica isolada em `domain/RetroArch.kt` e `games/GameLauncher.kt`. PS2 fica de fora, por ser pesado demais para o aparelho.

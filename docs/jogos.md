@@ -94,6 +94,12 @@ Para descobrir o que um controle novo envia, aperte os botões na tela inicial d
 .\adb logcat -d -s Controle
 ```
 
+## 5. Imagem do PlayStation
+
+O launcher abre os jogos de PlayStation com o dobro da resolução, os pixels suavizados e sem o pontilhado das cores. O Tony Hawk 3 rodou liso assim na TV. Para comparar ou voltar atrás, abra a engrenagem e use **Imagem do PlayStation**. A troca vale ao abrir o jogo de novo, e ele recomeça.
+
+Os outros consoles ficam com os pixels nítidos. O launcher grava essa escolha antes de cada jogo, em `RetroArch/firetvhome.cfg` e `RetroArch/firetvhome-opcoes.cfg`, por cima do que for mudado no menu do RetroArch.
+
 ## Se o RetroArch abrir uma tela vazia, só com o título
 
 Falta a permissão de armazenamento. Feche o RetroArch com o comando abaixo e repita os três últimos comandos do passo 1:

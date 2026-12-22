@@ -23,11 +23,13 @@ fun SettingsScreen(
     packageName: String,
     homeAllowed: Boolean,
     homeOn: Boolean,
+    enhancedPicture: Boolean,
     photosAllowed: Boolean,
     photoCount: Int,
     onAllowPhotos: () -> Unit,
     onPickApps: () -> Unit,
     onToggleHome: () -> Unit,
+    onTogglePicture: () -> Unit,
     onOpenFireTvSettings: () -> Unit,
     onOpenAmazonHome: () -> Unit,
 ) {
@@ -52,6 +54,16 @@ fun SettingsScreen(
                 photoCount == 1 -> "1 foto na pasta Pictures/FireTVHome da TV."
                 else -> "$photoCount fotos na pasta Pictures/FireTVHome da TV."
             },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Text("Imagem do PlayStation", style = MaterialTheme.typography.titleLarge)
+        Button(onClick = onTogglePicture) {
+            Text(if (enhancedPicture) "Usar a imagem original" else "Usar a imagem melhorada")
+        }
+        Text(
+            (if (enhancedPicture) "A imagem está melhorada." else "A imagem está como no console.") +
+                " A troca vale ao abrir o jogo de novo, e ele recomeça. Salve antes.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
