@@ -52,7 +52,9 @@ Um pendrive com a mesma pasta `ROMs` também é lido.
 
 ## 4. Controles
 
-Em Configurações > Controles e dispositivos Bluetooth > Controles de jogos, adicione o controle. Nos GameSir Cyclone 2 e Nova Lite, segure **A + Home** até a luz piscar em amarelo, que é o modo Android.
+Em Configurações > Controles e dispositivos Bluetooth > Controles de jogos, adicione o controle. Nos GameSir Cyclone 2 e Nova Lite, segure **A + Home** até a luz piscar em amarelo, que é o modo Android. A luz fica fixa quando o controle conecta. Com a TV em inglês, o caminho é Remotes & Bluetooth Devices > Game Controllers > Add New Game Controllers.
+
+Se o Nova Lite não aparecer na lista, segure **Captura + Home** por 3 segundos para forçar o pareamento e reinicie a TV.
 
 ## Se o RetroArch abrir uma tela vazia, só com o título
 
