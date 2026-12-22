@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.scale
+import io.github.ericvalter.firetvhome.R
 import io.github.ericvalter.firetvhome.domain.Accent
+import io.github.ericvalter.firetvhome.domain.AppCatalog
 import io.github.ericvalter.firetvhome.domain.AppEntry
 
 /** Arte de um cartão. O banner ocupa o cartão inteiro; o ícone fica centralizado. */
@@ -42,6 +44,7 @@ class InstalledApps(private val context: Context) {
 
     /** Decodifica a imagem; chame fora da thread principal. */
     fun loadArt(app: AppEntry): AppArt? {
+        if (app == AppCatalog.GAMES) return gamesArt().also { artCache.put(app.packageName, it) }
         val component = ComponentName(app.packageName, app.activity)
         return try {
             val banner = banner(component)
@@ -58,6 +61,11 @@ class InstalledApps(private val context: Context) {
         } catch (_: PackageManager.NameNotFoundException) {
             null // Desinstalado entre a listagem e o desenho.
         }
+    }
+
+    private fun gamesArt(): AppArt {
+        val bitmap = checkNotNull(context.getDrawable(R.drawable.games)).toBitmap(BANNER_WIDTH, BANNER_WIDTH * 9 / 16)
+        return AppArt(bitmap.asImageBitmap(), isBanner = true, accent = accentOf(bitmap))
     }
 
     /** Busca a versão de maior resolução, porque o cartão central é grande. */

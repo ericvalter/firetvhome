@@ -7,6 +7,8 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -152,7 +154,7 @@ class LauncherTest {
 
     @Test
     fun `o app selecionado fica sempre no centro e a fileira da a volta`() = launcher {
-        val order = listOf("Netflix", "Prime Video", "Disney+", "Spotify", "YouTube", "HBO Max", "Apple TV")
+        val order = listOf("Netflix", "Prime Video", "Disney+", "Spotify", "YouTube", "HBO Max", "Apple TV", "Jogos")
         order.forEachIndexed { index, label ->
             if (index > 0) press(Key.DirectionRight)
             assertCentered(label)
@@ -162,7 +164,97 @@ class LauncherTest {
         press(Key.DirectionRight)
         assertCentered("Netflix")
         press(Key.DirectionLeft)
-        assertCentered("Apple TV")
+        assertCentered("Jogos")
+        screenshot("inicio-jogos")
+    }
+
+    private fun rom(path: String) = File(Environment.getExternalStorageDirectory(), "ROMs/$path").apply {
+        parentFile!!.mkdirs()
+        createNewFile()
+    }
+
+    private fun openGames() {
+        press(Key.DirectionLeft)
+        assertCentered("Jogos")
+        press(Key.DirectionCenter)
+    }
+
+    private fun installRetroArch() = shadowOf(app.packageManager).installPackage(
+        PackageInfo().apply {
+            packageName = "com.retroarch.ra32"
+            applicationInfo = ApplicationInfo().apply {
+                packageName = "com.retroarch.ra32"
+                dataDir = "/data/user/0/com.retroarch.ra32"
+                sourceDir = "/data/app/ra32/base.apk"
+            }
+        },
+    )
+
+    @Test
+    fun `escolhe console e jogo e abre no RetroArch`() {
+        installRetroArch()
+        listOf("Corrida Maluca (USA)", "Aventura no Mar", "Futebol 96 (Brazil) [!]", "Luta de Rua Turbo - Torneio Especial de Inverno", "Zebra")
+            .forEach { rom("snes/$it.sfc") }
+        rom("ps1/Discos.chd")
+        rom("n64/Kart.z64")
+        launcher {
+            openGames()
+            compose.waitUntilAtLeastOneExists(hasContentDescription("PlayStation"), 10_000)
+            assertCentered("Super Nintendo")
+            compose.onNodeWithText("5 jogos").assertExists()
+            screenshot("jogos-consoles")
+            press(Key.DirectionCenter)
+            screenshot("jogos-lista")
+            press(Key.DirectionRight)
+            press(Key.DirectionCenter)
+
+            val first = shadowOf(app).nextStartedActivity
+            assertEquals("com.retroarch.ra32", first.component!!.packageName)
+            assertEquals(File(Environment.getExternalStorageDirectory(), "ROMs/snes/Corrida Maluca (USA).sfc").path, first.getStringExtra("ROM"))
+            assertEquals("/data/user/0/com.retroarch.ra32/cores/snes9x_libretro_android.so", first.getStringExtra("LIBRETRO"))
+            assertNotEquals(0, first.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+            // O mesmo jogo continua; outro jogo encerra o anterior.
+            press(Key.DirectionCenter)
+            assertEquals(0, shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            press(Key.DirectionRight)
+            press(Key.DirectionCenter)
+            assertNotEquals(0, shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+    }
+
+    @Test
+    fun `sem RetroArch avisa e nao abre nada`() {
+        rom("snes/Jogo.sfc")
+        launcher {
+            openGames()
+            compose.waitUntilAtLeastOneExists(hasText("Falta instalar o RetroArch na TV"), 10_000)
+            press(Key.DirectionCenter)
+            press(Key.DirectionCenter)
+            assertNull(shadowOf(app).nextStartedActivity)
+        }
+    }
+
+    @Test
+    fun `sem jogos explica onde colocar e Voltar retorna para o cartao Jogos`() {
+        shadowOf(app).grantPermissions(READ_EXTERNAL_STORAGE)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Netflix"), 10_000)
+            openGames()
+            compose.waitUntilAtLeastOneExists(hasText("snes, ps1, n64, megadrive, arcade", substring = true), 10_000)
+            screenshot("jogos-vazio")
+            it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+            assertCentered("Jogos")
+        }
+    }
+
+    @Test
+    fun `quem ja tinha escolhido apps ganha o cartao Jogos uma vez`() {
+        app.getSharedPreferences("apps_escolhidos", 0).edit().putString("pacotes", "teste.netflix").commit()
+        assertEquals(listOf("teste.netflix", "jogos"), ChosenApps(app).load())
+        ChosenApps(app).save(listOf("teste.netflix"))
+        assertEquals(listOf("teste.netflix"), ChosenApps(app).load())
     }
 
     @Test
@@ -195,7 +287,7 @@ class LauncherTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntilAtLeastOneExists(hasContentDescription("Prime Video"), 10_000)
             described("Netflix").assertDoesNotExist()
-            repeat(6) { press(Key.DirectionRight) }
+            press(Key.DirectionLeft)
             assertCentered("Downloader")
         }
     }

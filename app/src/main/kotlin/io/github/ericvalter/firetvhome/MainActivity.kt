@@ -27,13 +27,19 @@ import io.github.ericvalter.firetvhome.apps.InstalledApps
 import io.github.ericvalter.firetvhome.domain.AppCatalog
 import io.github.ericvalter.firetvhome.domain.AppEntry
 import io.github.ericvalter.firetvhome.domain.AppSelection
+import io.github.ericvalter.firetvhome.domain.Game
+import io.github.ericvalter.firetvhome.domain.GameSystem
 import io.github.ericvalter.firetvhome.domain.HomeRedirect
+import io.github.ericvalter.firetvhome.games.GameLauncher
+import io.github.ericvalter.firetvhome.games.GameLibrary
 import io.github.ericvalter.firetvhome.home.HomeButtonService
 import io.github.ericvalter.firetvhome.home.HomeButtonSwitch
 import io.github.ericvalter.firetvhome.photos.Photo
 import io.github.ericvalter.firetvhome.photos.PhotoLibrary
 import io.github.ericvalter.firetvhome.photos.rememberSlideshow
 import io.github.ericvalter.firetvhome.ui.AppPickerScreen
+import io.github.ericvalter.firetvhome.ui.GameListScreen
+import io.github.ericvalter.firetvhome.ui.GamesScreen
 import io.github.ericvalter.firetvhome.ui.HomeScreen
 import io.github.ericvalter.firetvhome.ui.LauncherTheme
 import io.github.ericvalter.firetvhome.ui.SettingsScreen
@@ -43,7 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class Screen { HOME, SETTINGS, PICKER }
+private enum class Screen { HOME, SETTINGS, PICKER, GAMES, GAME_LIST }
 
 private const val REST_AFTER_MILLIS = 30_000L
 
@@ -61,10 +67,16 @@ class MainActivity : ComponentActivity() {
     private var screen by mutableStateOf(Screen.HOME)
     private val library by lazy { PhotoLibrary(this) }
     private var photos by mutableStateOf<List<File>>(emptyList())
-    private var photosAllowed by mutableStateOf(false)
-    private val askPhotos = registerForActivityResult(RequestPermission()) { allowed ->
+    private var storageAllowed by mutableStateOf(false)
+    private val askStorage = registerForActivityResult(RequestPermission()) { allowed ->
         if (!allowed) warn("Permissão negada. Dá para liberar nas configurações do Fire TV.")
     }
+
+    private val gameLibrary by lazy { GameLibrary(this) }
+    private val gameLauncher by lazy { GameLauncher(this) }
+    private var games by mutableStateOf<Map<GameSystem, List<Game>>?>(null)
+    private var gameSystem by mutableStateOf<GameSystem?>(null)
+    private var retroArchInstalled by mutableStateOf(false)
 
     /** Parado: só a foto e o relógio. Qualquer tecla traz os apps de volta. */
     private var resting by mutableStateOf(false)
@@ -81,7 +93,11 @@ class MainActivity : ComponentActivity() {
             LauncherTheme {
                 // Como tela inicial, Voltar não tem para onde ir.
                 BackHandler(enabled = screen != Screen.HOME || homeOn) {
-                    screen = if (screen == Screen.PICKER) Screen.SETTINGS else Screen.HOME
+                    screen = when (screen) {
+                        Screen.PICKER -> Screen.SETTINGS
+                        Screen.GAME_LIST -> Screen.GAMES
+                        else -> Screen.HOME
+                    }
                 }
                 val showingPhotos = resting && screen == Screen.HOME && photos.isNotEmpty()
                 val photo by rememberSlideshow(library, photos) { SystemClock.uptimeMillis() - lastKey < MOVING_MILLIS }
@@ -120,7 +136,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Content(installed: List<AppEntry>, photo: Photo?, resting: Boolean) = when (screen) {
+    private fun Content(installed: List<AppEntry>, photo: Photo?, resting: Boolean): Any? = when (screen) {
         Screen.HOME -> HomeScreen(
             entries = AppSelection.visible(installed, saved),
             selected = selected,
@@ -128,7 +144,7 @@ class MainActivity : ComponentActivity() {
             photo = photo,
             resting = resting,
             onSelect = { selected = it.packageName },
-            onOpen = { if (!apps.open(it)) warn("Não foi possível abrir ${it.label}") },
+            onOpen = ::openApp,
             onOpenSettings = { screen = Screen.SETTINGS },
         )
         Screen.SETTINGS -> SettingsScreen(
@@ -136,9 +152,9 @@ class MainActivity : ComponentActivity() {
             packageName = packageName,
             homeAllowed = homeAllowed,
             homeOn = homeOn,
-            photosAllowed = photosAllowed,
+            photosAllowed = storageAllowed,
             photoCount = photos.size,
-            onAllowPhotos = { askPhotos.launch(READ_EXTERNAL_STORAGE) },
+            onAllowPhotos = { askStorage.launch(READ_EXTERNAL_STORAGE) },
             onPickApps = { screen = Screen.PICKER },
             onToggleHome = ::toggleHome,
             onOpenFireTvSettings = { openOrWarn(Intent(Settings.ACTION_SETTINGS)) },
@@ -150,17 +166,57 @@ class MainActivity : ComponentActivity() {
             apps = apps,
             onToggle = ::toggleApp,
         )
+        Screen.GAMES -> games?.let { found ->
+            GamesScreen(
+                games = found,
+                selected = gameSystem,
+                photo = photo,
+                storageAllowed = storageAllowed,
+                retroArchInstalled = retroArchInstalled,
+                onAllowStorage = { askStorage.launch(READ_EXTERNAL_STORAGE) },
+                onSelect = { gameSystem = it },
+                onOpen = {
+                    gameSystem = it
+                    screen = Screen.GAME_LIST
+                },
+            )
+        }
+        Screen.GAME_LIST -> gameSystem?.let { system ->
+            GameListScreen(system, games?.get(system).orEmpty(), photo, onOpen = ::openGame)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshHomeButton()
         saved = chosen.load()
-        photosAllowed = library.isAllowed
+        storageAllowed = library.isAllowed
         lifecycleScope.launch {
-            installed = withContext(Dispatchers.IO) { AppCatalog.arrange(apps.list(), packageName) }
+            installed = withContext(Dispatchers.IO) {
+                listOf(AppCatalog.GAMES) + AppCatalog.arrange(apps.list(), packageName)
+            }
             photos = withContext(Dispatchers.IO) { library.list() }
         }
+        refreshGames()
+    }
+
+    private fun refreshGames() {
+        retroArchInstalled = gameLauncher.isRetroArchInstalled
+        lifecycleScope.launch { games = withContext(Dispatchers.IO) { gameLibrary.list() } }
+    }
+
+    private fun openApp(app: AppEntry) {
+        if (app == AppCatalog.GAMES) {
+            // Os jogos podem ter chegado pelo computador com o launcher aberto.
+            refreshGames()
+            screen = Screen.GAMES
+        } else if (!apps.open(app)) {
+            warn("Não foi possível abrir ${app.label}")
+        }
+    }
+
+    private fun openGame(game: Game) {
+        if (!gameLauncher.launch(game)) warn("Instale o RetroArch na TV para abrir os jogos")
     }
 
     override fun onPause() {

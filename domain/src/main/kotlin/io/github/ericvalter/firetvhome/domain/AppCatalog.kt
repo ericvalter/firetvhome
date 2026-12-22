@@ -11,6 +11,9 @@ data class AppEntry(
 )
 
 object AppCatalog {
+    /** O cartão que abre a área de jogos. Entra na fileira e na escolha como se fosse um app. */
+    val GAMES = AppEntry(packageName = "jogos", activity = "", label = "Jogos", forTv = true)
+
     /** Uma entrada por app, preferindo a de TV, em ordem alfabética. */
     fun arrange(entries: List<AppEntry>, ownPackage: String): List<AppEntry> {
         val collator = Collator.getInstance()
