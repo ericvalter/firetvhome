@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -123,6 +124,7 @@ class MainActivity : ComponentActivity() {
     /** A tecla que acorda a tela não faz mais nada, para não abrir um app que não se via. */
     @SuppressLint("RestrictedApi") // Alarme falso: é um método público de Activity.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (BuildConfig.DEBUG) logKey(event)
         val wasResting = resting && screen == Screen.HOME && photos.isNotEmpty()
         if (event.action == KeyEvent.ACTION_DOWN) {
             lastKey = event.eventTime
@@ -134,6 +136,17 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Mostra no logcat o que a TV entrega de cada botão, para acertar os perfis do RetroArch. */
+    private fun logKey(event: KeyEvent) {
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return
+        val source = Integer.toHexString(event.source)
+        Log.i(
+            "Controle",
+            "${KeyEvent.keyCodeToString(event.keyCode)} (${event.keyCode}) linux=${event.scanCode} " +
+                "aparelho=${event.deviceId} \"${event.device?.name}\" origem=0x$source",
+        )
     }
 
     @Composable
