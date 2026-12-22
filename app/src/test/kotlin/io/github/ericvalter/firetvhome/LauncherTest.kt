@@ -1,6 +1,7 @@
 package io.github.ericvalter.firetvhome
 
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
+import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.Manifest.permission.WRITE_SECURE_SETTINGS
 import android.annotation.SuppressLint
 import android.app.Application
@@ -216,6 +217,24 @@ class LauncherTest {
             assertEquals("/data/user/0/com.retroarch.ra32/cores/snes9x_libretro_android.so", first.getStringExtra("LIBRETRO"))
             // Destruir a tela antiga do RetroArch trava em tela preta.
             assertEquals(0, first.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+    }
+
+    @Test
+    fun `abrir Jogos entrega os perfis dos controles ao RetroArch sem perder ajustes`() {
+        shadowOf(app).grantPermissions(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)
+        val folder = File(Environment.getExternalStorageDirectory(), "RetroArch").apply { mkdirs() }
+        val config = File(folder, "firetvhome.cfg").apply {
+            writeText("video_smooth = \"true\"\njoypad_autoconfig_dir = \"/data/perfis\"\n")
+        }
+        launcher {
+            openGames()
+            val expected = "video_smooth = \"true\"\njoypad_autoconfig_dir = \"$folder/autoconfig\"\n"
+            compose.waitUntil(10_000) { config.readText() == expected }
+            assertEquals(
+                File("../retroarch/autoconfig/android").list()!!.sorted(),
+                File(folder, "autoconfig/android").list()!!.sorted(),
+            )
         }
     }
 

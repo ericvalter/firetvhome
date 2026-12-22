@@ -7,6 +7,10 @@
 
     <!-- Fotos do fundo, guardadas na TV. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- Perfis dos controles, gravados na pasta RetroArch da TV. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <!-- Concedida uma vez por ADB; permite ligar o serviço do botão Home. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"

@@ -1,6 +1,7 @@
 package io.github.ericvalter.firetvhome
 
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
+import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -33,6 +34,7 @@ import io.github.ericvalter.firetvhome.domain.GameSystem
 import io.github.ericvalter.firetvhome.domain.HomeRedirect
 import io.github.ericvalter.firetvhome.games.GameLauncher
 import io.github.ericvalter.firetvhome.games.GameLibrary
+import io.github.ericvalter.firetvhome.games.RetroArchSetup
 import io.github.ericvalter.firetvhome.home.HomeButtonService
 import io.github.ericvalter.firetvhome.home.HomeButtonSwitch
 import io.github.ericvalter.firetvhome.photos.Photo
@@ -74,6 +76,10 @@ class MainActivity : ComponentActivity() {
         if (!allowed) warn("Permissão negada. Dá para liberar nas configurações do Fire TV.")
     }
 
+    /** Quem já deixou ler os arquivos não vê outra pergunta: o Android trata as duas como uma só. */
+    private val askToWrite = registerForActivityResult(RequestPermission()) { applyRetroArchSetup() }
+
+    private val retroArchSetup by lazy { RetroArchSetup(this) }
     private val gameLibrary by lazy { GameLibrary(this) }
     private val gameLauncher by lazy { GameLauncher(this) }
     private var games by mutableStateOf<Map<GameSystem, List<Game>>?>(null)
@@ -224,10 +230,15 @@ class MainActivity : ComponentActivity() {
         if (app == AppCatalog.GAMES) {
             // Os jogos podem ter chegado pelo computador com o launcher aberto.
             refreshGames()
+            if (storageAllowed && !retroArchSetup.isAllowed) askToWrite.launch(WRITE_EXTERNAL_STORAGE) else applyRetroArchSetup()
             screen = Screen.GAMES
         } else if (!apps.open(app)) {
             warn("Não foi possível abrir ${app.label}")
         }
+    }
+
+    private fun applyRetroArchSetup() {
+        lifecycleScope.launch(Dispatchers.IO) { retroArchSetup.apply() }
     }
 
     private fun retryGame() {

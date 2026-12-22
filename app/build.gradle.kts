@@ -52,6 +52,9 @@ android {
         }
     }
 
+    // Os perfis dos controles vão dentro do APK.
+    sourceSets.getByName("main").assets.srcDir(rootProject.layout.projectDirectory.dir("retroarch"))
+
     buildFeatures {
         compose = true
         buildConfig = true

@@ -68,16 +68,19 @@ A luz fixa indica conexão com algum aparelho, que pode ser o celular ou o PC. D
 
 ### Perfis dos controles
 
-O RetroArch não traz perfil para os GameSir, e o do controle do Fire TV tem o botão OK errado. Os perfis corrigidos ficam em `retroarch/autoconfig`. Na pasta deste repositório, com o `adb` no caminho:
+O RetroArch não traz perfil para os GameSir, e o do controle do Fire TV tem o botão OK errado. Os perfis corrigidos ficam em `retroarch/autoconfig` e vão dentro do APK. Ao abrir o cartão **Jogos**, o launcher os copia para a pasta `RetroArch` da TV e indica essa pasta em `RetroArch/firetvhome.cfg`, sem mexer nos outros ajustes do arquivo. Perfis editados na TV com o mesmo nome são substituídos.
+
+O `firetvhome.cfg` vale só para jogos abertos pelo launcher. Aberto pelo próprio ícone, o RetroArch usa outra configuração, que o Fire OS não deixa outro app alterar, e ignora esses perfis.
+
+Com o Cyclone 2, no Mega Man X, **A** pula e **X** atira. Os nomes seguem a posição do botão, não a letra: o **A** da GameSir fica onde é o **B** do Super Nintendo. Na tela de título, só o direcional e o Start respondem.
+
+Use o Cyclone 2 também para navegar durante o jogo. Pelo código do RetroArch, tocar no controle da TV pode passar o Cyclone 2 para jogador 2.
+
+Para descobrir o que um controle novo envia, aperte os botões na tela inicial de uma versão de teste e rode:
 
 ```
-adb shell am force-stop com.retroarch.ra32
-adb shell mkdir -p /sdcard/RetroArch/autoconfig
-adb push retroarch/autoconfig/android /sdcard/RetroArch/autoconfig/
-adb shell "echo joypad_autoconfig_dir = /sdcard/RetroArch/autoconfig > /sdcard/RetroArch/firetvhome.cfg"
+.\adb logcat -d -s Controle
 ```
-
-O `firetvhome.cfg` é a configuração do RetroArch para os jogos abertos pelo launcher. O último comando apaga ajustes feitos antes nela. Aberto pelo próprio ícone, o RetroArch usa outra configuração, que o Fire OS não deixa o `adb` ler nem gravar, e ignora esses perfis.
 
 ## Se o RetroArch abrir uma tela vazia, só com o título
 

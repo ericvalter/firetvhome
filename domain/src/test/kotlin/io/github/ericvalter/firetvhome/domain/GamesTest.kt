@@ -72,4 +72,13 @@ class GamesTest {
         assertEquals("/sdcard/RetroArch/firetvhome.cfg", extras["CONFIGFILE"])
         assertEquals("/sdcard/ROMs/snes/Jogo.sfc", extras["ROM"])
     }
+
+    @Test
+    fun `configuracao troca so o ajuste pedido`() {
+        assertEquals("a = \"1\"\n", RetroArchConfig.with("", "a", "1"))
+        val saved = "aa = \"x\"\na = 2\nb = \"3\"\n"
+        val updated = RetroArchConfig.with(saved, "a", "1")
+        assertEquals("aa = \"x\"\na = \"1\"\nb = \"3\"\n", updated)
+        assertEquals(updated, RetroArchConfig.with(updated, "a", "1"))
+    }
 }
