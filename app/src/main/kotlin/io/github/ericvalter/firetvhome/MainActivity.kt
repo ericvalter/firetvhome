@@ -38,6 +38,8 @@ import io.github.ericvalter.firetvhome.games.PictureChoice
 import io.github.ericvalter.firetvhome.games.RetroArchSetup
 import io.github.ericvalter.firetvhome.home.HomeButtonService
 import io.github.ericvalter.firetvhome.home.HomeButtonSwitch
+import io.github.ericvalter.firetvhome.limit.LimitStore
+import io.github.ericvalter.firetvhome.limit.TimeLimitService
 import io.github.ericvalter.firetvhome.photos.Photo
 import io.github.ericvalter.firetvhome.photos.PhotoLibrary
 import io.github.ericvalter.firetvhome.photos.rememberSlideshow
@@ -47,13 +49,14 @@ import io.github.ericvalter.firetvhome.ui.GamesScreen
 import io.github.ericvalter.firetvhome.ui.HomeScreen
 import io.github.ericvalter.firetvhome.ui.LauncherTheme
 import io.github.ericvalter.firetvhome.ui.SettingsScreen
+import io.github.ericvalter.firetvhome.ui.TimeLimitScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class Screen { HOME, SETTINGS, PICKER, GAMES, GAME_LIST }
+private enum class Screen { HOME, SETTINGS, PICKER, TIME_LIMIT, GAMES, GAME_LIST }
 
 private const val REST_AFTER_MILLIS = 30_000L
 
@@ -65,6 +68,8 @@ class MainActivity : ComponentActivity() {
     private val apps by lazy { InstalledApps(this) }
     private val chosen by lazy { ChosenApps(this) }
     private val homeSwitch by lazy { HomeButtonSwitch(this) }
+    private val limitSwitch by lazy { HomeButtonSwitch(this, TimeLimitService::class.java) }
+    private val limitStore by lazy { LimitStore.of(this) }
 
     private var installed by mutableStateOf<List<AppEntry>?>(null)
     private var saved by mutableStateOf<List<String>?>(null)
@@ -183,6 +188,7 @@ class MainActivity : ComponentActivity() {
             photoCount = photos.size,
             onAllowPhotos = ::requestStorage,
             onPickApps = { screen = Screen.PICKER },
+            onOpenTimeLimit = ::openTimeLimit,
             onToggleHome = ::toggleHome,
             onTogglePicture = ::togglePicture,
             onOpenFireTvSettings = { openOrWarn(Intent(Settings.ACTION_SETTINGS)) },
@@ -193,6 +199,12 @@ class MainActivity : ComponentActivity() {
             chosen = AppSelection.packages(installed, saved).toSet(),
             apps = apps,
             onToggle = ::toggleApp,
+        )
+        Screen.TIME_LIMIT -> TimeLimitScreen(
+            store = limitStore,
+            onSwitch = ::switchTimeLimit,
+            onEditing = TimeLimitService::editing,
+            onExit = { screen = Screen.SETTINGS },
         )
         Screen.GAMES -> games?.let { found ->
             GamesScreen(
@@ -217,6 +229,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         leavingOnPurpose = false
+        TimeLimitService.launcherShown(true)
+        // Se alguém desligou o serviço por fora, ele volta aqui.
+        if (limitStore.enabled && limitSwitch.isAllowed && !limitSwitch.isOn) limitSwitch.set(true)
         retryGame()
         refreshHomeButton()
         saved = chosen.load()
@@ -289,6 +304,9 @@ class MainActivity : ComponentActivity() {
         // Ao voltar de um app, os apps já estão à mão.
         resting = false
         wakingKey = null
+        // Voltar aqui exige a senha de novo.
+        if (screen == Screen.TIME_LIMIT) screen = Screen.SETTINGS
+        TimeLimitService.launcherShown(false)
         super.onPause()
     }
 
@@ -310,6 +328,16 @@ class MainActivity : ComponentActivity() {
         val updated = AppSelection.toggle(installed.orEmpty(), saved, app.packageName)
         chosen.save(updated)
         saved = updated
+    }
+
+    private fun openTimeLimit() {
+        if (limitSwitch.isAllowed) screen = Screen.TIME_LIMIT else warn("Falta a permissão mostrada em Botão Home, no fim desta tela")
+    }
+
+    private fun switchTimeLimit(on: Boolean) {
+        limitStore.enabled = on
+        limitSwitch.set(on)
+        TimeLimitService.refresh()
     }
 
     private fun toggleHome() {

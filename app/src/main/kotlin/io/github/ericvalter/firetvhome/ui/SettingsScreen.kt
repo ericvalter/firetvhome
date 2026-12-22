@@ -28,6 +28,7 @@ fun SettingsScreen(
     photoCount: Int,
     onAllowPhotos: () -> Unit,
     onPickApps: () -> Unit,
+    onOpenTimeLimit: () -> Unit,
     onToggleHome: () -> Unit,
     onTogglePicture: () -> Unit,
     onOpenFireTvSettings: () -> Unit,
@@ -42,6 +43,7 @@ fun SettingsScreen(
     ) {
         Text("Ajustes", style = MaterialTheme.typography.displaySmall)
         Button(onClick = onPickApps, modifier = Modifier.focusRequester(first)) { Text("Escolher aplicativos") }
+        Button(onClick = onOpenTimeLimit) { Text("Limite de tempo") }
         Button(onClick = onOpenFireTvSettings) { Text("Configurações do Fire TV") }
         Button(onClick = onOpenAmazonHome) { Text("Abrir a tela da Amazon") }
 

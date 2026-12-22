@@ -7,9 +7,9 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.provider.Settings.Secure
 import io.github.ericvalter.firetvhome.domain.ServiceList
 
-/** Liga e desliga o serviço do botão Home nas configurações do sistema. */
-class HomeButtonSwitch(private val context: Context) {
-    private val service = ComponentName(context, HomeButtonService::class.java).flattenToString()
+/** Liga e desliga um serviço de acessibilidade do app, por padrão o do botão Home. */
+class HomeButtonSwitch(private val context: Context, serviceClass: Class<*> = HomeButtonService::class.java) {
+    private val service = ComponentName(context, serviceClass).flattenToString()
 
     val isAllowed: Boolean
         get() = context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PERMISSION_GRANTED

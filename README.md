@@ -5,6 +5,7 @@ Tela inicial própria para o Fire TV com Fire OS 7 ou 8: só os apps escolhidos 
 - [Instalar na TV](docs/instalar-na-tv.md)
 - [Fotos no fundo](docs/fotos.md)
 - [Jogos retrô](docs/jogos.md)
+- [Limite de tempo](docs/limite-de-tempo.md)
 - [Desenvolvimento e versões](docs/desenvolvimento.md)
 - [Decisões do projeto](docs/decisions)
 
@@ -16,6 +17,7 @@ Tela inicial própria para o Fire TV com Fire OS 7 ou 8: só os apps escolhidos 
 | `app/.../apps` | Apps instalados e escolhidos |
 | `app/.../games` | Pasta de jogos e abertura no RetroArch |
 | `app/.../home` | Captura do botão Home |
+| `app/.../limit` | Contagem do tempo de TV e bloqueio |
 | `app/.../photos` | Leitura e troca das fotos de fundo |
 | `app/.../ui` | Telas |
 
