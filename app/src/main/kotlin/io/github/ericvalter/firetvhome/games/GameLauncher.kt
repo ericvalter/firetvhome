@@ -1,17 +1,21 @@
 package io.github.ericvalter.firetvhome.games
 
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.Settings
 import io.github.ericvalter.firetvhome.domain.Game
 import io.github.ericvalter.firetvhome.domain.RetroArch
 
 class GameLauncher(private val context: Context) {
-    private var lastPath: String? = null
+    /** O jogo que ainda pode estar aberto no RetroArch, com a hora em que foi chamado. */
+    private var open: Game? = null
+    private var openedAt = 0L
 
     val isRetroArchInstalled: Boolean
         get() = retroArch() != null
@@ -22,6 +26,12 @@ class GameLauncher(private val context: Context) {
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }
+    }
+
+    /** Chame quando o launcher volta para a frente. */
+    fun returned() {
+        // Voltar logo indica que o jogo não abriu; na próxima vez, começa do zero.
+        if (SystemClock.elapsedRealtime() - openedAt < FAILED_MILLIS) open = null
     }
 
     /** Devolve false quando o RetroArch não está instalado ou não abre. */
@@ -40,15 +50,23 @@ class GameLauncher(private val context: Context) {
             .putExtra("IME", Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         extras.forEach { (key, value) -> intent.putExtra(key, value) }
-        // O mesmo jogo continua de onde parou. Para trocar de jogo é preciso encerrar o anterior;
-        // sem isso, o RetroArch só fecha e volta para o launcher.
-        if (game.path != lastPath) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        // O mesmo jogo continua de onde parou. Nos outros casos, o RetroArch precisa começar do zero:
+        // trocar de jogo com ele aberto fica em tela preta (docs/decisions/0005).
+        if (game != open) {
+            context.getSystemService(ActivityManager::class.java).killBackgroundProcesses(app.packageName)
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
         return try {
             context.startActivity(intent)
-            lastPath = game.path
+            open = game
+            openedAt = SystemClock.elapsedRealtime()
             true
         } catch (_: ActivityNotFoundException) {
             false
         }
+    }
+
+    private companion object {
+        const val FAILED_MILLIS = 20_000L
     }
 }

@@ -13,13 +13,26 @@ O Fire TV Stick 4K usa apps de 32 bits. Baixe o [RetroArch_ra32.apk](https://bui
 .\adb shell am start -n com.retroarch.ra32/com.retroarch.browser.mainmenu.MainMenuActivity
 ```
 
-## 2. Baixar os núcleos
+## 2. Instalar os núcleos
 
-O núcleo é a parte do RetroArch que imita cada console. No RetroArch, abra **Load Core > Download a Core** e escolha:
+O núcleo é a parte do RetroArch que imita cada console. O botão OK do controle do Fire TV não funciona no menu do RetroArch 1.22.2, então a instalação é pelo PowerShell:
+
+```
+foreach ($n in "snes9x","pcsx_rearmed","mupen64plus_next_gles3","genesis_plus_gx","fbneo") {
+  $f = "${n}_libretro_android.so"
+  Invoke-WebRequest -UseBasicParsing "https://buildbot.libretro.com/nightly/android/latest/armeabi-v7a/$f.zip" -OutFile "$env:TEMP\$f.zip"
+  Expand-Archive "$env:TEMP\$f.zip" "$env:TEMP\nucleos" -Force
+  .\adb push "$env:TEMP\nucleos\$f" /sdcard/Download/
+  .\adb shell am force-stop com.retroarch.ra32
+  .\adb shell am start -n com.retroarch.ra32/com.retroarch.browser.debug.CoreSideloadActivity --es LIBRETRO "/sdcard/Download/$f"
+  Start-Sleep 10
+}
+.\adb shell am force-stop com.retroarch.ra32
+```
 
 | Console | Pasta | Núcleo | Arquivos |
 |---|---|---|---|
-| Super Nintendo | `snes` | Snes9x | `.sfc`, `.smc`, `.zip` |
+| Super Nintendo | `snes` | Snes9x | `.sfc`, `.smc`, `.fig`, `.swc`, `.zip` |
 | PlayStation | `ps1` | PCSX ReARMed | `.cue` com `.bin`, `.chd`, `.pbp`, `.m3u` |
 | Nintendo 64 | `n64` | Mupen64Plus-Next GLES3 | `.z64`, `.n64`, `.v64`, `.zip` |
 | Mega Drive | `megadrive` | Genesis Plus GX | `.md`, `.gen`, `.smd`, `.bin`, `.zip` |
@@ -51,7 +64,7 @@ Falta a permissão de armazenamento. Feche o RetroArch com o comando abaixo e re
 
 ## Se um jogo não abrir
 
-Confira se o núcleo da tabela foi baixado. Este comando mostra o que o RetroArch recebeu:
+Tela preta costuma ser núcleo que falta: repita o passo 2. Este comando mostra o que o RetroArch recebeu:
 
 ```
 .\adb logcat -d -s RetroArch

@@ -43,6 +43,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.width
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.github.ericvalter.firetvhome.apps.ChosenApps
@@ -115,9 +116,9 @@ class LauncherTest {
         return BitmapDrawable(app.resources, bitmap)
     }
 
-    private fun launcher(block: () -> Unit) = ActivityScenario.launch(MainActivity::class.java).use {
+    private fun launcher(block: (ActivityScenario<MainActivity>) -> Unit) = ActivityScenario.launch(MainActivity::class.java).use {
         compose.waitUntilAtLeastOneExists(hasContentDescription("Netflix"), 10_000)
-        block()
+        block(it)
     }
 
     /** Mesmo caminho do controle remoto: foco e botão OK. */
@@ -214,7 +215,16 @@ class LauncherTest {
             assertEquals("/data/user/0/com.retroarch.ra32/cores/snes9x_libretro_android.so", first.getStringExtra("LIBRETRO"))
             assertNotEquals(0, first.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
-            // O mesmo jogo continua; outro jogo encerra o anterior.
+            // Voltou logo: o jogo não abriu, então começa do zero.
+            it.moveToState(Lifecycle.State.STARTED)
+            it.moveToState(Lifecycle.State.RESUMED)
+            press(Key.DirectionCenter)
+            assertNotEquals(0, shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+            // Depois de jogar, o mesmo jogo continua; outro encerra o anterior.
+            it.moveToState(Lifecycle.State.STARTED)
+            ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
+            it.moveToState(Lifecycle.State.RESUMED)
             press(Key.DirectionCenter)
             assertEquals(0, shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
             press(Key.DirectionRight)

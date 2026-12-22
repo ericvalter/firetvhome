@@ -188,6 +188,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        gameLauncher.returned()
         refreshHomeButton()
         saved = chosen.load()
         storageAllowed = library.isAllowed

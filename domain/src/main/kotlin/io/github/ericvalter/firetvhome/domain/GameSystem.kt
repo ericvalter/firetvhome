@@ -22,7 +22,7 @@ object SystemCatalog {
             color = 0xFF6D5BD0.toInt(),
             core = "snes9x",
             folders = listOf("snes", "supernintendo"),
-            extensions = setOf("sfc", "smc", "zip"),
+            extensions = setOf("sfc", "smc", "fig", "swc", "zip"),
         ),
         GameSystem(
             name = "PlayStation",
