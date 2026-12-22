@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Fire TV Home</string>
+    <string name="home_service_label">Botão Home do Fire TV Home</string>
+    <string name="home_service_description">Abre o Fire TV Home quando a tela inicial da Amazon aparece. Não lê o conteúdo da tela.</string>
+</resources>

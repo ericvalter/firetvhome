@@ -1,0 +1,34 @@
+name: Verificação
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew test :app:lintDebug :app:assembleDebug --continue
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: apk-de-teste-e-telas
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/screenshots/
+            app/build/reports/
+          retention-days: 14
