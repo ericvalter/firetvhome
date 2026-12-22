@@ -8,23 +8,17 @@ class AppCatalogTest {
         AppEntry(name, activity, label, forTv)
 
     @Test
-    fun `um cartao por app, com a entrada de TV na frente`() {
-        val content = AppCatalog.arrange(
+    fun `uma entrada por app, com a de TV na frente`() {
+        val apps = AppCatalog.arrange(
             listOf(app("a", forTv = false, activity = "Celular"), app("a", activity = "Tv"), app("nosso")),
-            favorites = emptySet(),
             ownPackage = "nosso",
         )
-        assertEquals(listOf("Tv"), content.others.map { it.activity })
+        assertEquals(listOf("Tv"), apps.map { it.activity })
     }
 
     @Test
-    fun `separa favoritos e ordena sem diferenciar maiusculas e acentos`() {
-        val content = AppCatalog.arrange(
-            listOf(app("z", "Zoom"), app("n", "netflix"), app("a", "Ágil"), app("b", "Brasil")),
-            favorites = setOf("n", "desinstalado"),
-            ownPackage = "nosso",
-        )
-        assertEquals(listOf("netflix"), content.favorites.map { it.label })
-        assertEquals(listOf("Ágil", "Brasil", "Zoom"), content.others.map { it.label })
+    fun `ordena sem diferenciar maiusculas e acentos`() {
+        val apps = AppCatalog.arrange(listOf(app("z", "Zoom"), app("n", "netflix"), app("a", "Ágil")), "nosso")
+        assertEquals(listOf("Ágil", "netflix", "Zoom"), apps.map { it.label })
     }
 }

@@ -31,7 +31,8 @@ No launcher, abra **Ajustes > Usar o botão Home**.
 - [ ] Ajustes > Abrir a tela da Amazon abre e permanece nela.
 - [ ] Depois de reiniciar a TV, o launcher aparece sozinho.
 - [ ] Depois de tirar da tomada, também.
-- [ ] Segurar OK em um app inclui e tira dos favoritos.
+- [ ] Os lados do controle deslizam a fileira, com o app selecionado sempre no centro.
+- [ ] Ajustes > Escolher aplicativos muda o que aparece na tela inicial.
 
 Se o Home não funcionar ou demorar, este comando mostra o que a TV informou ao app e em quantos milissegundos a tela abriu:
 

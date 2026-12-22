@@ -20,6 +20,7 @@ fun SettingsScreen(
     packageName: String,
     homeAllowed: Boolean,
     homeOn: Boolean,
+    onPickApps: () -> Unit,
     onToggleHome: () -> Unit,
     onOpenFireTvSettings: () -> Unit,
     onOpenAmazonHome: () -> Unit,
@@ -32,9 +33,8 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Ajustes", style = MaterialTheme.typography.displaySmall)
-        Button(onClick = onOpenFireTvSettings, modifier = Modifier.focusRequester(first)) {
-            Text("Configurações do Fire TV")
-        }
+        Button(onClick = onPickApps, modifier = Modifier.focusRequester(first)) { Text("Escolher aplicativos") }
+        Button(onClick = onOpenFireTvSettings) { Text("Configurações do Fire TV") }
         Button(onClick = onOpenAmazonHome) { Text("Abrir a tela da Amazon") }
 
         Text("Botão Home", style = MaterialTheme.typography.titleLarge)

@@ -10,23 +10,14 @@ data class AppEntry(
     val forTv: Boolean,
 )
 
-data class HomeContent(
-    val favorites: List<AppEntry>,
-    val others: List<AppEntry>,
-)
-
 object AppCatalog {
-    /** Um cartão por app, preferindo a entrada de TV, em ordem alfabética. */
-    fun arrange(entries: List<AppEntry>, favorites: Set<String>, ownPackage: String): HomeContent {
-        val byLabel = Collator.getInstance().let { collator ->
-            Comparator<AppEntry> { a, b -> collator.compare(a.label, b.label) }.thenBy { it.packageName }
-        }
-        val (favorite, other) = entries
+    /** Uma entrada por app, preferindo a de TV, em ordem alfabética. */
+    fun arrange(entries: List<AppEntry>, ownPackage: String): List<AppEntry> {
+        val collator = Collator.getInstance()
+        return entries
             .filter { it.packageName != ownPackage }
             .sortedByDescending { it.forTv }
             .distinctBy { it.packageName }
-            .sortedWith(byLabel)
-            .partition { it.packageName in favorites }
-        return HomeContent(favorite, other)
+            .sortedWith(Comparator<AppEntry> { a, b -> collator.compare(a.label, b.label) }.thenBy { it.packageName })
     }
 }

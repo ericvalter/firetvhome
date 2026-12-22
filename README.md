@@ -1,6 +1,6 @@
 # Fire TV Home
 
-Tela inicial própria para o Fire TV com Fire OS 7 ou 8: apps, favoritos e botão Home, sem anúncios. Os jogos retrô, via RetroArch, vêm em uma próxima etapa.
+Tela inicial própria para o Fire TV com Fire OS 7 ou 8: só os apps escolhidos e botão Home, sem anúncios. Os jogos retrô, via RetroArch, vêm em uma próxima etapa.
 
 - [Instalar na TV](docs/instalar-na-tv.md)
 - [Desenvolvimento e versões](docs/desenvolvimento.md)
@@ -11,7 +11,7 @@ Tela inicial própria para o Fire TV com Fire OS 7 ou 8: apps, favoritos e botã
 | Pasta | Conteúdo |
 |---|---|
 | `domain/` | Regras em Kotlin puro, sem Android |
-| `app/.../apps` | Apps instalados e favoritos |
+| `app/.../apps` | Apps instalados e escolhidos |
 | `app/.../home` | Captura do botão Home |
 | `app/.../ui` | Telas |
 
