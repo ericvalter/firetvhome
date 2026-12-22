@@ -74,6 +74,8 @@ O `firetvhome.cfg` vale só para jogos abertos pelo launcher. Aberto pelo própr
 
 Com o Cyclone 2, no Mega Man X, **A** pula e **X** atira. Os nomes seguem a posição do botão, não a letra: o **A** da GameSir fica onde é o **B** do Super Nintendo. Na tela de título, só o direcional e o Start respondem.
 
+O Super Bomberman 5 funcionou na TV com o Cyclone 2 e o Nova Lite juntos. O primeiro controle a apertar um botão no jogo vira o jogador 1.
+
 Use o Cyclone 2 também para navegar durante o jogo. Pelo código do RetroArch, tocar no controle da TV pode passar o Cyclone 2 para jogador 2.
 
 Para descobrir o que um controle novo envia, aperte os botões na tela inicial de uma versão de teste e rode:
