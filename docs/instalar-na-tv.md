@@ -23,16 +23,16 @@ A versão oficial usa `io.github.ericvalter.firetvhome`, sem `.debug`.
 
 ## Ligar o botão Home
 
-No launcher, abra **Ajustes > Usar o botão Home**.
+No launcher, abra **Ajustes (engrenagem) > Usar o botão Home**.
 
 ## Conferir
 
 - [ ] Home, dentro de outro app, abre o launcher.
-- [ ] Ajustes > Abrir a tela da Amazon abre e permanece nela.
+- [ ] Ajustes (engrenagem) > Abrir a tela da Amazon abre e permanece nela.
 - [ ] Depois de reiniciar a TV, o launcher aparece sozinho.
 - [ ] Depois de tirar da tomada, também.
 - [ ] Os lados do controle deslizam a fileira, com o app selecionado sempre no centro.
-- [ ] Ajustes > Escolher aplicativos muda o que aparece na tela inicial.
+- [ ] Ajustes (engrenagem) > Escolher aplicativos muda o que aparece na tela inicial.
 
 Se o Home não funcionar ou demorar, este comando mostra o que a TV informou ao app e em quantos milissegundos a tela abriu:
 
@@ -42,7 +42,7 @@ adb logcat -d -s HomeButtonService
 
 ## Desfazer
 
-Desligue em **Ajustes > Não usar o botão Home**, ou desinstale:
+Desligue em **Ajustes (engrenagem) > Não usar o botão Home**, ou desinstale:
 
 ```
 adb uninstall io.github.ericvalter.firetvhome.debug

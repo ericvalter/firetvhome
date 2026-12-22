@@ -45,21 +45,26 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Border
-import androidx.tv.material3.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.ericvalter.firetvhome.R
 import io.github.ericvalter.firetvhome.apps.InstalledApps
 import io.github.ericvalter.firetvhome.domain.AppEntry
 import kotlinx.coroutines.delay
@@ -125,7 +130,8 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.Center).offset(y = 160.dp),
                 label = "nome do app",
             ) {
-                Text(it, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                // A folga evita cortar a sombra durante a transição.
+                Text(it, Modifier.padding(16.dp), style = appNameStyle())
             }
         }
     }
@@ -190,6 +196,14 @@ private fun Carousel(
     }
 }
 
+/** Letra grande e com sombra, legível do sofá sobre qualquer cor de fundo. */
+@Composable
+private fun appNameStyle() = MaterialTheme.typography.displaySmall.copy(
+    fontWeight = FontWeight.SemiBold,
+    letterSpacing = 0.5.sp,
+    shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 4f), blurRadius = 16f),
+)
+
 /** 0 no centro, 1 a partir de um cartão de distância. */
 private fun LazyListState.distanceFromCenter(index: Int): Float {
     val item = layoutInfo.visibleItemsInfo.find { it.index == index } ?: return 1f
@@ -240,7 +254,7 @@ private fun AppCard(
 private fun EmptyHome(modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
     Text("Nenhum aplicativo escolhido", style = MaterialTheme.typography.headlineSmall)
     Text(
-        "Abra Ajustes > Escolher aplicativos.",
+        "Abra a engrenagem e entre em Escolher aplicativos.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp),
     )
@@ -272,6 +286,8 @@ private fun TopBar(onOpenSettings: () -> Unit, modifier: Modifier) {
             Text(clock.first, style = MaterialTheme.typography.headlineLarge)
             Text(clock.second, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Button(onClick = onOpenSettings) { Text("Ajustes") }
+        IconButton(onClick = onOpenSettings) {
+            Icon(painterResource(R.drawable.settings), contentDescription = "Ajustes")
+        }
     }
 }

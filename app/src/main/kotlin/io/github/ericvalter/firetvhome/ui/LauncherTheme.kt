@@ -8,9 +8,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
+import io.github.ericvalter.firetvhome.R
 
 private val colors = darkColorScheme(
     primary = Color(0xFFFFB454),
@@ -22,9 +27,27 @@ private val colors = darkColorScheme(
     border = Color(0xFFFFB454),
 )
 
+private val outfit = FontFamily(
+    Font(R.font.outfit_regular, FontWeight.Normal),
+    Font(R.font.outfit_medium, FontWeight.Medium),
+    Font(R.font.outfit_semibold, FontWeight.SemiBold),
+)
+
+private val typography = Typography().run {
+    copy(
+        displaySmall = displaySmall.copy(fontFamily = outfit),
+        headlineLarge = headlineLarge.copy(fontFamily = outfit),
+        headlineSmall = headlineSmall.copy(fontFamily = outfit),
+        titleLarge = titleLarge.copy(fontFamily = outfit),
+        titleMedium = titleMedium.copy(fontFamily = outfit),
+        bodyLarge = bodyLarge.copy(fontFamily = outfit),
+        labelLarge = labelLarge.copy(fontFamily = outfit),
+    )
+}
+
 @Composable
 fun LauncherTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors) {
+    MaterialTheme(colorScheme = colors, typography = typography) {
         CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
             Box(
                 Modifier

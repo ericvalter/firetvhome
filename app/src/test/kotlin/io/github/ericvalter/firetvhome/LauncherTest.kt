@@ -119,12 +119,16 @@ class LauncherTest {
         compose.waitForIdle()
     }
 
-    private fun card(label: String) = compose.onNodeWithContentDescription(label)
+    private fun described(label: String) = compose.onNodeWithContentDescription(label)
+
+    private fun openSettings() {
+        described("Ajustes").requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
+    }
 
     private fun assertCentered(label: String) {
-        card(label).assertIsFocused()
+        described(label).assertIsFocused()
         val screen = compose.onRoot().getBoundsInRoot()
-        val bounds = card(label).getBoundsInRoot()
+        val bounds = described(label).getBoundsInRoot()
         assertEquals((screen.width / 2).value, ((bounds.left + bounds.right) / 2).value, 1f)
     }
 
@@ -144,7 +148,7 @@ class LauncherTest {
             assertCentered(label)
             if (label == "Netflix" || label == "Spotify") screenshot("inicio-${label.lowercase()}")
         }
-        card("Downloader").assertDoesNotExist()
+        described("Downloader").assertDoesNotExist()
         press(Key.DirectionRight)
         assertCentered("Netflix")
         press(Key.DirectionLeft)
@@ -162,7 +166,8 @@ class LauncherTest {
     fun `sobe ate Ajustes e desce de volta para o mesmo app`() = launcher {
         repeat(2) { press(Key.DirectionRight) }
         press(Key.DirectionUp)
-        compose.onNodeWithText("Ajustes").assertIsFocused()
+        described("Ajustes").assertIsFocused()
+        screenshot("engrenagem")
         press(Key.DirectionDown)
         assertCentered("Disney+")
     }
@@ -170,7 +175,7 @@ class LauncherTest {
     @Test
     fun `escolher aplicativos muda a tela inicial e fica guardado`() {
         launcher {
-            pressOk("Ajustes")
+            openSettings()
             pressOk("Escolher aplicativos")
             compose.waitForIdle()
             screenshot("escolher-aplicativos")
@@ -179,7 +184,7 @@ class LauncherTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntilAtLeastOneExists(hasContentDescription("Prime Video"), 10_000)
-            card("Netflix").assertDoesNotExist()
+            described("Netflix").assertDoesNotExist()
             repeat(6) { press(Key.DirectionRight) }
             assertCentered("Downloader")
         }
@@ -208,7 +213,7 @@ class LauncherTest {
 
     @Test
     fun `sem a permissao os ajustes explicam o que fazer`() = launcher {
-        pressOk("Ajustes")
+        openSettings()
         compose.onNodeWithText("WRITE_SECURE_SETTINGS", substring = true).assertExists()
         compose.onNodeWithText("Usar o botão Home").assertDoesNotExist()
     }
@@ -220,7 +225,7 @@ class LauncherTest {
         fun services() = Secure.getString(app.contentResolver, Secure.ENABLED_ACCESSIBILITY_SERVICES)
 
         launcher {
-            pressOk("Ajustes")
+            openSettings()
             pressOk("Usar o botão Home")
             compose.onNodeWithText("Não usar o botão Home").assertExists()
             assertNotEquals("outro/.Servico", services())
