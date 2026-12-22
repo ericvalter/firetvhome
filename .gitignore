@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Nunca versionar: chaves, jogos e BIOS
+*.jks
+*.keystore
+keystore.properties
+!/app/debug.keystore
+/roms/
+/bios/
