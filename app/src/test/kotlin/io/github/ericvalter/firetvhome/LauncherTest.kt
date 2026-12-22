@@ -397,9 +397,24 @@ class LauncherTest {
     fun `servico reconectado muito depois de ligar a TV nao abre nada`() {
         HomeButtonService.launcherFocusChanged(false)
         ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        updatedAgo(minutes = 10)
         connectedService()
         assertNull(shadowOf(app).nextStartedActivity)
         assertEquals(0, coverCount())
+    }
+
+    private fun updatedAgo(minutes: Long) {
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).lastUpdateTime =
+            System.currentTimeMillis() - Duration.ofMinutes(minutes).toMillis()
+    }
+
+    @Test
+    fun `depois de atualizar o app abre sozinho`() {
+        HomeButtonService.launcherFocusChanged(false)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        updatedAgo(minutes = 0)
+        connectedService()
+        assertEquals(ComponentName(app, MainActivity::class.java), shadowOf(app).nextStartedActivity.component)
     }
 
     private fun connectedService(): HomeButtonService {

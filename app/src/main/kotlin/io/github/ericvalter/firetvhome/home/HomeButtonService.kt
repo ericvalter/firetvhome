@@ -24,7 +24,17 @@ class HomeButtonService : AccessibilityService() {
         // O sistema também reconecta o serviço se fechar o app por falta de memória.
         // Aí o usuário pode estar vendo um filme, e nada deve abrir por cima.
         val justBooted = SystemClock.elapsedRealtime() < BOOT_MILLIS
-        if (justBooted && !launcherInFront) openLauncher(resting = true)
+        if (launcherInFront) return
+        if (justBooted) openLauncher(resting = true) else if (justUpdated()) openLauncher()
+    }
+
+    /**
+     * Atualizar fecha o app e deixa a tela da Amazon na frente. Apertar Home ali não
+     * gera aviso nenhum, porque ela já está aberta, e o launcher pareceria quebrado.
+     */
+    private fun justUpdated(): Boolean {
+        val age = System.currentTimeMillis() - packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+        return age in 0..UPDATE_MILLIS
     }
 
     override fun onDestroy() {
@@ -65,6 +75,7 @@ class HomeButtonService : AccessibilityService() {
     companion object {
         private const val TAG = "HomeButtonService"
         private const val BOOT_MILLIS = 3 * 60_000L
+        private const val UPDATE_MILLIS = 2 * 60_000L
 
         // O serviço e a tela rodam no mesmo processo.
         @Volatile
