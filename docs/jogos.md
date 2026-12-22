@@ -72,10 +72,10 @@ O RetroArch não traz perfil para os GameSir, e o do controle do Fire TV tem o b
 adb shell am force-stop com.retroarch.ra32
 adb shell mkdir -p /sdcard/RetroArch/autoconfig
 adb push retroarch/autoconfig/android /sdcard/RetroArch/autoconfig/
-adb shell "F=/sdcard/Android/data/com.retroarch.ra32/files/retroarch.cfg; sed -i '/^joypad_autoconfig_dir/d' $F; echo '' >> $F; echo 'joypad_autoconfig_dir = /sdcard/RetroArch/autoconfig' >> $F"
+adb shell 'F=/sdcard/Android/data/com.retroarch.ra32/files/retroarch.cfg; T=/data/local/tmp/ra.cfg; if [ -e $F ] && ! cp $F $T.bak; then echo PAROU; exit; fi; grep -v ^joypad_autoconfig_dir $F > $T; echo joypad_autoconfig_dir = /sdcard/RetroArch/autoconfig >> $T; cat $T > $F; chmod 666 $F; grep ^joypad_autoconfig_dir $F'
 ```
 
-No PowerShell, escreva `` `$F `` no lugar de `$F`.
+O último comando deve mostrar a linha `joypad_autoconfig_dir`. Sem ela, o RetroArch ignora os perfis. As aspas simples funcionam no PowerShell e no Linux. Ainda falta confirmar este passo na TV.
 
 ## Se o RetroArch abrir uma tela vazia, só com o título
 
