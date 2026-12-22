@@ -54,11 +54,11 @@ Um pendrive com a mesma pasta `ROMs` também é lido.
 
 Em Configurações > Controles e dispositivos Bluetooth > Controles de jogos, adicione o controle. Com a TV em inglês, o caminho é Remotes & Bluetooth Devices > Game Controllers > Add New Game Controllers.
 
-Os GameSir Cyclone 2 e Nova Lite têm três modos Bluetooth, escolhidos com o controle desligado. Ainda não confirmamos nenhum no Fire TV:
+Os GameSir Cyclone 2 e Nova Lite têm três modos Bluetooth, escolhidos com o controle desligado. No Fire TV, o Cyclone 2 conectou com **A + Home**; com **B + Home**, ficou preso no pareamento. Os outros casos ainda não foram confirmados:
 
 | Botões | Luz | Nome na TV | Perfil no RetroArch |
 |---|---|---|---|
-| **A + Home** | Amarela | GameSir | Não tem |
+| **A + Home** | Amarela | GameSir | Só o deste repositório |
 | **B + Home** | Azul | Wireless Controller | Tem |
 | **Y + Home** | Vermelha ou azul | Pro Controller | Tem |
 
