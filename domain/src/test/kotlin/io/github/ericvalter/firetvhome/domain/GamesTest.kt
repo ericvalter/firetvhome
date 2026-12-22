@@ -74,6 +74,13 @@ class GamesTest {
     }
 
     @Test
+    fun `so o PlayStation tem a imagem suavizada`() {
+        val smooth = SystemCatalog.systems.filter { EnhancedPicture.config(it, true, "/x")["video_smooth"] == "true" }
+        assertEquals(listOf("PlayStation"), smooth.map { it.name })
+        SystemCatalog.systems.forEach { assertEquals("false", EnhancedPicture.config(it, false, "/x")["video_smooth"]) }
+    }
+
+    @Test
     fun `configuracao troca so o ajuste pedido`() {
         assertEquals("a = \"1\"\n", RetroArchConfig.with("", "a", "1"))
         val saved = "aa = \"x\"\na = 2\nb = \"3\"\n"

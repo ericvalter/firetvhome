@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Environment
 import android.os.SystemClock
 import android.provider.Settings
+import io.github.ericvalter.firetvhome.domain.EnhancedPicture
 import io.github.ericvalter.firetvhome.domain.Game
 import io.github.ericvalter.firetvhome.domain.RetroArch
 
@@ -19,9 +20,10 @@ import io.github.ericvalter.firetvhome.domain.RetroArch
  * próprio RetroArch se encerra, o launcher reaparece e pede o jogo de novo.
  * Detalhes em docs/decisions/0005.
  */
-class GameLauncher(private val context: Context) {
+class GameLauncher(private val context: Context, private val setup: RetroArchSetup) {
     private var game: Game? = null
     private var path = ""
+    private var enhanced = false
     private var requestedAt = 0L
     private var retriesLeft = 0
 
@@ -37,17 +39,23 @@ class GameLauncher(private val context: Context) {
     }
 
     /** Devolve false quando o RetroArch não está instalado ou não abre. */
-    fun launch(game: Game): Boolean {
-        // O RetroArch continua de onde parou se receber o mesmo caminho. Se a última tentativa
-        // durou pouco, o jogo não abriu: outra grafia do caminho faz ele se encerrar.
-        val failedBefore = game == this.game && sinceRequest() < FAILED_MILLIS
-        path = if (failedBefore && path == game.path) RetroArch.sameFileOtherPath(game.path) else keptPath(game)
+    fun launch(game: Game, enhanced: Boolean): Boolean {
+        // O RetroArch continua de onde parou se receber o mesmo caminho; outra grafia faz ele se
+        // encerrar. É preciso quando a última tentativa durou pouco, porque o jogo não abriu, e
+        // quando a imagem mudou, porque os ajustes só são lidos na abertura.
+        val failedBefore = sinceRequest() < FAILED_MILLIS
+        val pictureChanged = enhanced != this.enhanced && EnhancedPicture.appliesTo(game.system)
+        path = when {
+            game != this.game -> game.path
+            !failedBefore && !pictureChanged -> path
+            path == game.path -> RetroArch.sameFileOtherPath(game.path)
+            else -> game.path
+        }
         this.game = game
+        this.enhanced = enhanced
         retriesLeft = MAX_RETRIES
         return start()
     }
-
-    private fun keptPath(game: Game) = if (game == this.game && sinceRequest() >= FAILED_MILLIS) path else game.path
 
     /**
      * Chame quando o launcher volta para a frente. Diz se o jogo deve ser pedido de novo,
@@ -71,6 +79,7 @@ class GameLauncher(private val context: Context) {
     private fun start(): Boolean {
         val game = game ?: return false
         val app = retroArch() ?: return false
+        setup.applyPicture(game.system, enhanced)
         val extras = RetroArch.extras(
             game.copy(path = path),
             packageName = app.packageName,

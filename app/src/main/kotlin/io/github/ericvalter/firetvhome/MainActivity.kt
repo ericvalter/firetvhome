@@ -34,6 +34,7 @@ import io.github.ericvalter.firetvhome.domain.GameSystem
 import io.github.ericvalter.firetvhome.domain.HomeRedirect
 import io.github.ericvalter.firetvhome.games.GameLauncher
 import io.github.ericvalter.firetvhome.games.GameLibrary
+import io.github.ericvalter.firetvhome.games.PictureChoice
 import io.github.ericvalter.firetvhome.games.RetroArchSetup
 import io.github.ericvalter.firetvhome.home.HomeButtonService
 import io.github.ericvalter.firetvhome.home.HomeButtonSwitch
@@ -81,7 +82,9 @@ class MainActivity : ComponentActivity() {
 
     private val retroArchSetup by lazy { RetroArchSetup(this) }
     private val gameLibrary by lazy { GameLibrary(this) }
-    private val gameLauncher by lazy { GameLauncher(this) }
+    private val gameLauncher by lazy { GameLauncher(this, retroArchSetup) }
+    private val pictureChoice by lazy { PictureChoice(this) }
+    private var enhancedPicture by mutableStateOf(false)
     private var games by mutableStateOf<Map<GameSystem, List<Game>>?>(null)
     private var gameSystem by mutableStateOf<GameSystem?>(null)
     private var retroArchInstalled by mutableStateOf(false)
@@ -175,11 +178,13 @@ class MainActivity : ComponentActivity() {
             packageName = packageName,
             homeAllowed = homeAllowed,
             homeOn = homeOn,
+            enhancedPicture = enhancedPicture,
             photosAllowed = storageAllowed,
             photoCount = photos.size,
             onAllowPhotos = ::requestStorage,
             onPickApps = { screen = Screen.PICKER },
             onToggleHome = ::toggleHome,
+            onTogglePicture = ::togglePicture,
             onOpenFireTvSettings = { openOrWarn(Intent(Settings.ACTION_SETTINGS)) },
             onOpenAmazonHome = ::openAmazonHome,
         )
@@ -215,6 +220,7 @@ class MainActivity : ComponentActivity() {
         retryGame()
         refreshHomeButton()
         saved = chosen.load()
+        enhancedPicture = pictureChoice.enhanced
         storageAllowed = library.isAllowed
         lifecycleScope.launch {
             installed = withContext(Dispatchers.IO) {
@@ -260,7 +266,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openGame(game: Game) {
-        if (!gameLauncher.launch(game)) warn("Instale o RetroArch na TV para abrir os jogos")
+        if (!gameLauncher.launch(game, pictureChoice.enhanced)) warn("Instale o RetroArch na TV para abrir os jogos")
     }
 
     private fun requestStorage() {
@@ -309,6 +315,11 @@ class MainActivity : ComponentActivity() {
     private fun toggleHome() {
         homeSwitch.set(!homeSwitch.isOn)
         refreshHomeButton()
+    }
+
+    private fun togglePicture() {
+        pictureChoice.enhanced = !pictureChoice.enhanced
+        enhancedPicture = pictureChoice.enhanced
     }
 
     private fun refreshHomeButton() {

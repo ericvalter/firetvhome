@@ -12,6 +12,9 @@ object RetroArch {
 
     fun configFile(storage: String) = "${folder(storage)}/firetvhome.cfg"
 
+    /** Opções dos núcleos nos jogos abertos pelo launcher. */
+    fun optionsFile(storage: String) = "${folder(storage)}/firetvhome-opcoes.cfg"
+
     /** O mesmo arquivo escrito de outro jeito, para o RetroArch tratar como outro jogo. */
     fun sameFileOtherPath(path: String): String = path.replaceBeforeLast('/', path.substringBeforeLast('/') + "/.")
 
