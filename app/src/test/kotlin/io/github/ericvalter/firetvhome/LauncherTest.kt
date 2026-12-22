@@ -45,6 +45,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.github.ericvalter.firetvhome.apps.ChosenApps
 import io.github.ericvalter.firetvhome.home.HomeButtonService
+import io.github.ericvalter.firetvhome.photos.PhotoLibrary
 import java.io.File
 import java.time.Duration
 import org.junit.Assert.assertEquals
@@ -359,6 +360,16 @@ class LauncherTest {
             waitForPhoto()
             screenshot("foto-em-pe")
         }
+    }
+
+    @Test
+    fun `foto grande de celular e reduzida para o tamanho da tela`() {
+        samplePhoto("deitada.jpg", Color.BLUE, width = 4000, height = 3000)
+        samplePhoto("em-pe.jpg", Color.BLUE, width = 3000, height = 4000)
+        shadowOf(app).grantPermissions(READ_EXTERNAL_STORAGE)
+        val library = PhotoLibrary(app)
+        val sizes = library.list().map { file -> library.load(file)!!.sharp.let { it.width to it.height } }
+        assertEquals(listOf(1920 to 1440, 810 to 1080), sizes)
     }
 
     @Test

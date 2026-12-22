@@ -17,7 +17,11 @@ import java.io.IOException
 /** A foto nítida e a versão desfocada que fica atrás dos apps. */
 class Photo(val sharp: ImageBitmap, val blurred: ImageBitmap) {
     /** Fotos em pé aparecem inteiras, com a própria foto desfocada preenchendo os lados. */
-    val fillsScreen: Boolean = sharp.width >= sharp.height * 1.2f
+    val fillsScreen: Boolean = fillsScreen(sharp.width, sharp.height)
+
+    companion object {
+        fun fillsScreen(width: Int, height: Int): Boolean = width >= height * 1.2f
+    }
 }
 
 /** Lê as fotos guardadas na TV. Elas nunca saem do aparelho: o app não tem acesso à internet. */
@@ -38,7 +42,11 @@ class PhotoLibrary(private val context: Context) {
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             // Cobre a tela sem carregar os muitos megapixels de uma foto de celular.
-            val scale = maxOf(WIDTH / info.size.width, HEIGHT / info.size.height)
+            // Uma foto em pé só precisa caber na altura, o que gasta bem menos memória.
+            val toWidth = WIDTH / info.size.width
+            val toHeight = HEIGHT / info.size.height
+            val fills = Photo.fillsScreen(info.size.width, info.size.height)
+            val scale = (if (fills) maxOf(toWidth, toHeight) else minOf(toWidth, toHeight))
                 .coerceAtMost(MAX_SIDE / maxOf(info.size.width, info.size.height))
                 .coerceAtMost(1f)
             decoder.setTargetSize(
@@ -49,6 +57,14 @@ class PhotoLibrary(private val context: Context) {
         Photo(bitmap.asImageBitmap(), blur(bitmap).asImageBitmap())
     } catch (e: IOException) {
         Log.w(TAG, "Foto ignorada: ${file.name}", e)
+        null
+    } catch (e: RuntimeException) {
+        // O decodificador do aparelho pode recusar um arquivo de outras formas.
+        Log.w(TAG, "Foto ignorada: ${file.name}", e)
+        null
+    } catch (e: OutOfMemoryError) {
+        // Melhor ficar sem esta foto do que fechar a tela inicial.
+        Log.w(TAG, "Sem memória para a foto: ${file.name}", e)
         null
     }
 
