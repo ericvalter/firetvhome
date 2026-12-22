@@ -6,4 +6,4 @@ Data: 2026-12-22
 
 **Decisão:** o app lê a pasta `Pictures/FireTVHome` da TV, para onde as fotos vão por ADB. Uma pasta pública sobrevive à reinstalação do app. Como o Android 11 não tem desfoque pronto, o app desfoca uma cópia pequena de cada foto.
 
-**Consequência:** o app pede permissão de leitura, mas continua sem acesso à internet. As fotos só trocam com a TV parada, para não travar a animação dos apps.
+**Consequência:** o app pede permissão de leitura, mas continua sem acesso à internet. A troca de foto espera os apps pararem de deslizar, para não travar a animação.

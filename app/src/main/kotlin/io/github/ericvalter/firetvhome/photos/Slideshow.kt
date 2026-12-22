@@ -16,12 +16,12 @@ import java.io.File
 const val PHOTO_MILLIS = 20_000L
 
 /**
- * A foto da vez, em ordem sorteada. Só troca com a TV parada nesta tela: carregar
- * outra enquanto os apps deslizam faria a animação engasgar.
+ * A foto da vez, em ordem sorteada. Troca também com os apps na tela, mas espera
+ * [isMoving] terminar: carregar outra enquanto eles deslizam faria a animação engasgar.
  */
 @Composable
-fun rememberSlideshow(library: PhotoLibrary, files: List<File>, resting: Boolean): State<Photo?> {
-    val isResting by rememberUpdatedState(resting)
+fun rememberSlideshow(library: PhotoLibrary, files: List<File>, isMoving: () -> Boolean): State<Photo?> {
+    val moving by rememberUpdatedState(isMoving)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     return produceState<Photo?>(null, files) {
         if (files.isEmpty()) {
@@ -42,7 +42,8 @@ fun rememberSlideshow(library: PhotoLibrary, files: List<File>, resting: Boolean
             if (value == null) value = next()
             while (order.size > 1) {
                 delay(PHOTO_MILLIS)
-                if (isResting) next()?.let { value = it }
+                while (moving()) delay(500)
+                next()?.let { value = it }
             }
         }
     }

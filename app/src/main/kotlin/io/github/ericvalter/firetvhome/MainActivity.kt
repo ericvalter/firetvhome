@@ -4,6 +4,7 @@ import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
 import android.widget.Toast
@@ -46,6 +47,9 @@ private enum class Screen { HOME, SETTINGS, PICKER }
 
 private const val REST_AFTER_MILLIS = 30_000L
 
+/** Depois de uma tecla, os apps ainda podem estar deslizando. */
+private const val MOVING_MILLIS = 1_500L
+
 class MainActivity : ComponentActivity() {
     private val apps by lazy { InstalledApps(this) }
     private val chosen by lazy { ChosenApps(this) }
@@ -80,7 +84,7 @@ class MainActivity : ComponentActivity() {
                     screen = if (screen == Screen.PICKER) Screen.SETTINGS else Screen.HOME
                 }
                 val showingPhotos = resting && screen == Screen.HOME && photos.isNotEmpty()
-                val photo by rememberSlideshow(library, photos, showingPhotos)
+                val photo by rememberSlideshow(library, photos) { SystemClock.uptimeMillis() - lastKey < MOVING_MILLIS }
                 RestTimer()
                 installed?.let { Content(it, photo, showingPhotos && photo != null) }
             }

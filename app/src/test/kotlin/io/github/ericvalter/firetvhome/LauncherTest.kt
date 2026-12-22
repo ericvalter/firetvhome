@@ -331,6 +331,26 @@ class LauncherTest {
     }
 
     @Test
+    fun `a foto troca tambem com os apps na tela`() {
+        samplePhoto("azul.jpg", 0xFF2060E0.toInt())
+        samplePhoto("vermelha.jpg", 0xFFE03020.toInt())
+        fun skyIsRed() = compose.onRoot().captureToImage().asAndroidBitmap().getPixel(20, 20)
+            .let { Color.red(it) > Color.blue(it) }
+        withPhotos(normal) {
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(5))
+            waitForPhoto()
+            val before = skyIsRed()
+            compose.mainClock.advanceTimeBy(18_500)
+            // O arquivo é lido fora do relógio de teste.
+            compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeBy(200)
+                skyIsRed() != before
+            }
+            assertControls(visible = true)
+        }
+    }
+
+    @Test
     fun `foto em pe aparece inteira e arquivo estragado e ignorado`() {
         samplePhoto("retrato.jpg", 0xFFC86A4A.toInt(), width = 1080, height = 1620)
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "FireTVHome/ruim.jpg")

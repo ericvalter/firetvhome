@@ -1,6 +1,6 @@
 # Fotos no fundo
 
-Com a TV parada na tela inicial por 30 segundos, ou logo depois de ligar, as fotos aparecem em tela cheia e trocam a cada 20 segundos. Qualquer tecla traz os apps de volta.
+Com a TV parada na tela inicial por 30 segundos, ou logo depois de ligar, as fotos aparecem em tela cheia e trocam a cada 20 segundos. Qualquer tecla traz os apps de volta, e a foto continua trocando atrás deles.
 
 ## Enviar pelo Windows
 
