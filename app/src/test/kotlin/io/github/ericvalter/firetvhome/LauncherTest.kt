@@ -4,6 +4,7 @@ import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.WRITE_SECURE_SETTINGS
 import android.annotation.SuppressLint
 import android.app.Application
+import android.app.Instrumentation
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -213,23 +214,63 @@ class LauncherTest {
             assertEquals("com.retroarch.ra32", first.component!!.packageName)
             assertEquals(File(Environment.getExternalStorageDirectory(), "ROMs/snes/Corrida Maluca (USA).sfc").path, first.getStringExtra("ROM"))
             assertEquals("/data/user/0/com.retroarch.ra32/cores/snes9x_libretro_android.so", first.getStringExtra("LIBRETRO"))
-            assertNotEquals(0, first.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            // Destruir a tela antiga do RetroArch trava em tela preta.
+            assertEquals(0, first.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+    }
 
-            // Voltou logo: o jogo não abriu, então começa do zero.
-            it.moveToState(Lifecycle.State.STARTED)
-            it.moveToState(Lifecycle.State.RESUMED)
-            press(Key.DirectionCenter)
-            assertNotEquals(0, shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    private fun ActivityScenario<MainActivity>.returnAfter(time: Duration) {
+        moveToState(Lifecycle.State.STARTED)
+        ShadowSystemClock.advanceBy(time)
+        moveToState(Lifecycle.State.RESUMED)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        compose.waitForIdle()
+    }
 
-            // Depois de jogar, o mesmo jogo continua; outro encerra o anterior.
+    private fun startedRom(): String? = shadowOf(app).nextStartedActivity?.getStringExtra("ROM")
+
+    @Test
+    fun `pede o jogo de novo quando o RetroArch se encerra para trocar`() {
+        installRetroArch()
+        val path = rom("snes/Jogo.sfc").path
+        launcher {
+            openGames()
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Super Nintendo"), 10_000)
+            press(Key.DirectionCenter)
+            press(Key.DirectionCenter)
+            assertEquals(path, startedRom())
+
+            it.returnAfter(Duration.ofSeconds(1))
+            assertEquals(path, startedRom())
+
+            // Depois de jogar, voltar não reabre nada, e o mesmo jogo continua.
+            it.returnAfter(Duration.ofMinutes(5))
+            assertNull(startedRom())
+            press(Key.DirectionCenter)
+            assertEquals(path, startedRom())
+
+            // Se não abriu, a nova tentativa obriga o RetroArch a recomeçar.
+            it.returnAfter(Duration.ofSeconds(10))
+            assertNull(startedRom())
+            press(Key.DirectionCenter)
+            assertEquals(path.replace("/Jogo.sfc", "/./Jogo.sfc"), startedRom())
+        }
+    }
+
+    @Test
+    fun `Home logo depois de abrir um jogo nao o abre de novo`() {
+        installRetroArch()
+        rom("snes/Jogo.sfc")
+        launcher {
+            openGames()
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Super Nintendo"), 10_000)
+            press(Key.DirectionCenter)
+            press(Key.DirectionCenter)
+            startedRom()
             it.moveToState(Lifecycle.State.STARTED)
-            ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
-            it.moveToState(Lifecycle.State.RESUMED)
-            press(Key.DirectionCenter)
-            assertEquals(0, shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            press(Key.DirectionRight)
-            press(Key.DirectionCenter)
-            assertNotEquals(0, shadowOf(app).nextStartedActivity.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            it.onActivity { activity -> Instrumentation().callActivityOnNewIntent(activity, normal) }
+            it.returnAfter(Duration.ofSeconds(1))
+            assertNull(startedRom())
         }
     }
 

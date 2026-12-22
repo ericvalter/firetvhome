@@ -1,6 +1,5 @@
 package io.github.ericvalter.firetvhome.games
 
-import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -12,10 +11,19 @@ import android.provider.Settings
 import io.github.ericvalter.firetvhome.domain.Game
 import io.github.ericvalter.firetvhome.domain.RetroArch
 
+/**
+ * Abre jogos no RetroArch.
+ *
+ * Com o RetroArch 1.22.2 já aberto em outro jogo, a tela antiga trava ao ser destruída e a nova
+ * fica preta. Por isso não usamos FLAG_ACTIVITY_CLEAR_TASK: ao receber um jogo diferente, o
+ * próprio RetroArch se encerra, o launcher reaparece e pede o jogo de novo.
+ * Detalhes em docs/decisions/0005.
+ */
 class GameLauncher(private val context: Context) {
-    /** O jogo que ainda pode estar aberto no RetroArch, com a hora em que foi chamado. */
-    private var open: Game? = null
-    private var openedAt = 0L
+    private var game: Game? = null
+    private var path = ""
+    private var requestedAt = 0L
+    private var retriesLeft = 0
 
     val isRetroArchInstalled: Boolean
         get() = retroArch() != null
@@ -28,18 +36,43 @@ class GameLauncher(private val context: Context) {
         }
     }
 
-    /** Chame quando o launcher volta para a frente. */
-    fun returned() {
-        // Voltar logo indica que o jogo não abriu; na próxima vez, começa do zero.
-        if (SystemClock.elapsedRealtime() - openedAt < FAILED_MILLIS) open = null
+    /** Devolve false quando o RetroArch não está instalado ou não abre. */
+    fun launch(game: Game): Boolean {
+        // O RetroArch continua de onde parou se receber o mesmo caminho. Se a última tentativa
+        // durou pouco, o jogo não abriu: outra grafia do caminho faz ele se encerrar.
+        val failedBefore = game == this.game && sinceRequest() < FAILED_MILLIS
+        path = if (failedBefore && path == game.path) RetroArch.sameFileOtherPath(game.path) else keptPath(game)
+        this.game = game
+        retriesLeft = MAX_RETRIES
+        return start()
     }
 
-    /** Devolve false quando o RetroArch não está instalado ou não abre. */
+    private fun keptPath(game: Game) = if (game == this.game && sinceRequest() >= FAILED_MILLIS) path else game.path
+
+    /**
+     * Chame quando o launcher volta para a frente. Diz se o jogo deve ser pedido de novo,
+     * porque o RetroArch se encerrou para trocar de jogo.
+     */
+    fun shouldRetry(): Boolean = retriesLeft > 0 && sinceRequest() < RETRY_MILLIS
+
+    fun retry(): Boolean {
+        retriesLeft--
+        return start()
+    }
+
+    /** O usuário apertou Home: voltar foi escolha dele. */
+    fun cancelRetry() {
+        retriesLeft = 0
+    }
+
+    private fun sinceRequest() = SystemClock.elapsedRealtime() - requestedAt
+
     @Suppress("DEPRECATION") // Funciona com o targetSdk 29: docs/decisions/0003
-    fun launch(game: Game): Boolean {
+    private fun start(): Boolean {
+        val game = game ?: return false
         val app = retroArch() ?: return false
         val extras = RetroArch.extras(
-            game,
+            game.copy(path = path),
             packageName = app.packageName,
             dataDir = app.dataDir,
             apk = app.sourceDir,
@@ -50,16 +83,9 @@ class GameLauncher(private val context: Context) {
             .putExtra("IME", Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         extras.forEach { (key, value) -> intent.putExtra(key, value) }
-        // O mesmo jogo continua de onde parou. Nos outros casos, o RetroArch precisa começar do zero:
-        // trocar de jogo com ele aberto fica em tela preta (docs/decisions/0005).
-        if (game != open) {
-            context.getSystemService(ActivityManager::class.java).killBackgroundProcesses(app.packageName)
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        }
         return try {
             context.startActivity(intent)
-            open = game
-            openedAt = SystemClock.elapsedRealtime()
+            requestedAt = SystemClock.elapsedRealtime()
             true
         } catch (_: ActivityNotFoundException) {
             false
@@ -67,6 +93,8 @@ class GameLauncher(private val context: Context) {
     }
 
     private companion object {
+        const val MAX_RETRIES = 2
+        const val RETRY_MILLIS = 8_000L
         const val FAILED_MILLIS = 20_000L
     }
 }

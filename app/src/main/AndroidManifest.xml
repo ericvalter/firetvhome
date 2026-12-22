@@ -7,8 +7,6 @@
 
     <!-- Fotos do fundo, guardadas na TV. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <!-- Encerra o RetroArch parado em segundo plano antes de abrir outro jogo. -->
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <!-- Concedida uma vez por ADB; permite ligar o serviço do botão Home. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"

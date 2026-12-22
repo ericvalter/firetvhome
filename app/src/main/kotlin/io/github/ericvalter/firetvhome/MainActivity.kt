@@ -55,6 +55,7 @@ private const val REST_AFTER_MILLIS = 30_000L
 
 /** Depois de uma tecla, os apps ainda podem estar deslizando. */
 private const val MOVING_MILLIS = 1_500L
+private const val RETRY_DELAY_MILLIS = 400L
 
 class MainActivity : ComponentActivity() {
     private val apps by lazy { InstalledApps(this) }
@@ -188,7 +189,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        gameLauncher.returned()
+        retryGame()
         refreshHomeButton()
         saved = chosen.load()
         storageAllowed = library.isAllowed
@@ -216,6 +217,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun retryGame() {
+        if (!gameLauncher.shouldRetry()) return
+        lifecycleScope.launch {
+            // Dá tempo de o processo antigo do RetroArch terminar.
+            delay(RETRY_DELAY_MILLIS)
+            if (gameLauncher.shouldRetry()) gameLauncher.retry()
+        }
+    }
+
     private fun openGame(game: Game) {
         if (!gameLauncher.launch(game)) warn("Instale o RetroArch na TV para abrir os jogos")
     }
@@ -235,6 +245,7 @@ class MainActivity : ComponentActivity() {
     /** O botão Home, com o launcher já aberto, volta dos ajustes para a tela inicial. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        gameLauncher.cancelRetry()
         resting = intent.getBooleanExtra(EXTRA_RESTING, false)
         screen = Screen.HOME
     }

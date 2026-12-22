@@ -7,6 +7,9 @@ object RetroArch {
     // O sufixo do pacote (.ra32) não muda o nome da classe.
     const val ACTIVITY = "com.retroarch.browser.retroactivity.RetroActivityFuture"
 
+    /** O mesmo arquivo escrito de outro jeito, para o RetroArch tratar como outro jogo. */
+    fun sameFileOtherPath(path: String): String = path.replaceBeforeLast('/', path.substringBeforeLast('/') + "/.")
+
     /**
      * Os mesmos dados que o RetroArch 1.22.2 passa a si mesmo ao abrir pelo ícone
      * (MainMenuActivity.startRetroActivity). Sem eles, ele não acha as próprias pastas.
