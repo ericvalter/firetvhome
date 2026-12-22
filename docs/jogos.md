@@ -72,10 +72,10 @@ O RetroArch não traz perfil para os GameSir, e o do controle do Fire TV tem o b
 adb shell am force-stop com.retroarch.ra32
 adb shell mkdir -p /sdcard/RetroArch/autoconfig
 adb push retroarch/autoconfig/android /sdcard/RetroArch/autoconfig/
-adb shell 'F=/sdcard/Android/data/com.retroarch.ra32/files/retroarch.cfg; T=/data/local/tmp/ra.cfg; if [ -e $F ] && ! cp $F $T.bak; then echo PAROU; exit; fi; grep -v ^joypad_autoconfig_dir $F > $T; echo joypad_autoconfig_dir = /sdcard/RetroArch/autoconfig >> $T; cat $T > $F; chmod 666 $F; grep ^joypad_autoconfig_dir $F'
+adb shell "echo joypad_autoconfig_dir = /sdcard/RetroArch/autoconfig > /sdcard/RetroArch/firetvhome.cfg"
 ```
 
-O último comando deve mostrar a linha `joypad_autoconfig_dir`. Sem ela, o RetroArch ignora os perfis. As aspas simples funcionam no PowerShell e no Linux. Ainda falta confirmar este passo na TV.
+O `firetvhome.cfg` é a configuração do RetroArch para os jogos abertos pelo launcher. O último comando apaga ajustes feitos antes nela. Aberto pelo próprio ícone, o RetroArch usa outra configuração, que o Fire OS não deixa o `adb` ler nem gravar, e ignora esses perfis.
 
 ## Se o RetroArch abrir uma tela vazia, só com o título
 

@@ -69,7 +69,7 @@ class GamesTest {
         val game = Game("Jogo", "/sdcard/ROMs/snes/Jogo.sfc", SystemCatalog.systems.first())
         val extras = RetroArch.extras(game, "com.retroarch.ra32", "/data/user/0/com.retroarch.ra32", "/data/app/x/base.apk", "/sdcard")
         assertEquals("/data/user/0/com.retroarch.ra32/cores/snes9x_libretro_android.so", extras["LIBRETRO"])
-        assertEquals("/sdcard/Android/data/com.retroarch.ra32/files/retroarch.cfg", extras["CONFIGFILE"])
+        assertEquals("/sdcard/RetroArch/firetvhome.cfg", extras["CONFIGFILE"])
         assertEquals("/sdcard/ROMs/snes/Jogo.sfc", extras["ROM"])
     }
 }
