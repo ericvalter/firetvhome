@@ -1,0 +1,4 @@
+<!-- Mesmo degradê do LauncherTheme. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="270" android:startColor="#FF17324D" android:endColor="#FF101418" />
+</shape>

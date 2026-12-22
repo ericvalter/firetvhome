@@ -23,7 +23,7 @@ A versão oficial usa `io.github.ericvalter.firetvhome`, sem `.debug`.
 
 ## Ligar o botão Home
 
-No launcher, abra **Ajustes > Usar o botão Home**. O app volta para a tela inicial quando o serviço começa.
+No launcher, abra **Ajustes > Usar o botão Home**.
 
 ## Conferir
 
@@ -33,7 +33,7 @@ No launcher, abra **Ajustes > Usar o botão Home**. O app volta para a tela inic
 - [ ] Depois de tirar da tomada, também.
 - [ ] Segurar OK em um app inclui e tira dos favoritos.
 
-Se o Home não funcionar, este comando mostra o que a TV informou ao app:
+Se o Home não funcionar ou demorar, este comando mostra o que a TV informou ao app e em quantos milissegundos a tela abriu:
 
 ```
 adb logcat -d -s HomeButtonService

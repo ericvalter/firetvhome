@@ -6,7 +6,10 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.os.Looper
 import android.provider.Settings.Secure
+import android.view.WindowManager
+import android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
@@ -36,7 +39,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.ShadowWindowManagerImpl
 import java.io.File
 import java.time.Duration
 
@@ -127,9 +132,50 @@ class LauncherTest {
         }
     }
 
+    private fun connectedService(): HomeButtonService {
+        val service = Robolectric.setupService(HomeButtonService::class.java)
+        service.onServiceConnected()
+        return service
+    }
+
+    private fun coverCount(): Int {
+        val windows = app.getSystemService(WindowManager::class.java)
+        return Shadow.extract<ShadowWindowManagerImpl>(windows).views
+            .count { (it.layoutParams as? WindowManager.LayoutParams)?.type == TYPE_ACCESSIBILITY_OVERLAY }
+    }
+
+    @Test
+    fun `ao ligar a TV abre o launcher e a cobertura sai quando ele aparece`() {
+        HomeButtonService.launcherFocusChanged(false)
+        connectedService()
+        assertEquals(ComponentName(app, MainActivity::class.java), shadowOf(app).nextStartedActivity.component)
+        assertEquals(1, coverCount())
+
+        HomeButtonService.launcherFocusChanged(true)
+        assertEquals(0, coverCount())
+    }
+
+    @Test
+    fun `a cobertura sai sozinha se o launcher nao abrir`() {
+        HomeButtonService.launcherFocusChanged(false)
+        connectedService()
+        assertEquals(1, coverCount())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertEquals(0, coverCount())
+    }
+
+    @Test
+    fun `ligar o botao Home com o launcher na frente nao reabre a tela`() {
+        HomeButtonService.launcherFocusChanged(true)
+        connectedService()
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertEquals(0, coverCount())
+    }
+
     @Test
     fun `tela inicial da Amazon chama o launcher, salvo quando o usuario pediu por ela`() {
-        val service = Robolectric.setupService(HomeButtonService::class.java)
+        val service = connectedService()
+        shadowOf(app).clearNextStartedActivities()
         fun show(name: String) = service.onAccessibilityEvent(
             AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply {
                 packageName = "com.amazon.tv.launcher"

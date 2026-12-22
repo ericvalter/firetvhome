@@ -77,6 +77,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        HomeButtonService.launcherFocusChanged(hasFocus)
+    }
+
     /** O botão Home, com o launcher já aberto, volta dos ajustes para a tela inicial. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

@@ -6,4 +6,4 @@ Data: 2026-12-22
 
 **Decisão:** usar o mesmo princípio, em código próprio. O serviço recebe só eventos de `com.amazon.tv.launcher` e não lê o conteúdo da tela. A permissão `WRITE_SECURE_SETTINGS`, dada uma vez por ADB, permite ligar e desligar pelo app.
 
-**Consequência:** a tela da Amazon pode piscar antes da nossa. Uma atualização do Fire OS pode quebrar isso, então o código fica isolado em `home/` e o launcher funciona sem ele.
+**Consequência:** a tela da Amazon pisca antes da nossa, porque o Android só avisa o serviço depois que ela abre. Para encurtar, o serviço cobre a tela com o nosso fundo e abre o launcher sem animação. Ao ligar a TV, a passagem é maior: o sistema abre a tela da Amazon antes de iniciar o serviço. Uma atualização do Fire OS pode quebrar isso, então o código fica isolado em `home/` e o launcher funciona sem ele.
