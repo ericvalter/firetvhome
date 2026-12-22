@@ -50,6 +50,16 @@ Na pasta **Documentos** do computador, crie `ROMs` e, dentro dela, uma pasta por
 
 Um pendrive com a mesma pasta `ROMs` também é lido.
 
+### PlayStation em `.img.ecm`
+
+O RetroArch não abre `.ecm`. No PC, o script `tools/converter-ps1.ps1` transforma `.ccd` + `.img.ecm` em `.bin` + `.cue`, em Documentos\ROMs\PS1. Os originais não mudam.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\converter-ps1.ps1 -Nome "Nome do jogo"
+```
+
+A liberação vale só para essa execução. Envie os dois arquivos para `/sdcard/ROMs/PS1`.
+
 ## 4. Controles
 
 Em Configurações > Controles e dispositivos Bluetooth > Controles de jogos, adicione o controle. Com a TV em inglês, o caminho é Remotes & Bluetooth Devices > Game Controllers > Add New Game Controllers.
