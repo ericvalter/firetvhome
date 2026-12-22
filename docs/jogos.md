@@ -64,6 +64,19 @@ Os GameSir Cyclone 2 e Nova Lite têm três modos Bluetooth, escolhidos com o co
 
 A luz fixa indica conexão com algum aparelho, que pode ser o celular ou o PC. Desligue o Bluetooth deles antes de parear.
 
+### Perfis dos controles
+
+O RetroArch não traz perfil para os GameSir, e o do controle do Fire TV tem o botão OK errado. Os perfis corrigidos ficam em `retroarch/autoconfig`. Na pasta deste repositório, com o `adb` no caminho:
+
+```
+adb shell am force-stop com.retroarch.ra32
+adb shell mkdir -p /sdcard/RetroArch/autoconfig
+adb push retroarch/autoconfig/android /sdcard/RetroArch/autoconfig/
+adb shell "F=/sdcard/Android/data/com.retroarch.ra32/files/retroarch.cfg; sed -i '/^joypad_autoconfig_dir/d' $F; echo '' >> $F; echo 'joypad_autoconfig_dir = /sdcard/RetroArch/autoconfig' >> $F"
+```
+
+No PowerShell, escreva `` `$F `` no lugar de `$F`.
+
 ## Se o RetroArch abrir uma tela vazia, só com o título
 
 Falta a permissão de armazenamento. Feche o RetroArch com o comando abaixo e repita os três últimos comandos do passo 1:
