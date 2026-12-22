@@ -1,9 +1,8 @@
 package io.github.ericvalter.firetvhome.ui
 
-import android.text.format.DateFormat
-import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -30,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,14 +43,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -67,8 +65,7 @@ import androidx.tv.material3.Text
 import io.github.ericvalter.firetvhome.R
 import io.github.ericvalter.firetvhome.apps.InstalledApps
 import io.github.ericvalter.firetvhome.domain.AppEntry
-import kotlinx.coroutines.delay
-import java.util.Date
+import io.github.ericvalter.firetvhome.photos.Photo
 import kotlin.math.abs
 
 private val CARD_WIDTH = 288.dp
@@ -93,6 +90,8 @@ fun HomeScreen(
     entries: List<AppEntry>,
     selected: String?,
     apps: InstalledApps,
+    photo: Photo?,
+    resting: Boolean,
     onSelect: (AppEntry) -> Unit,
     onOpen: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
@@ -104,12 +103,21 @@ fun HomeScreen(
         animationSpec = tween(600),
         label = "cor do fundo",
     )
+    val controls by animateFloatAsState(if (resting) 0f else 1f, tween(500), label = "apps sobre a foto")
 
+    if (photo != null) PhotoBackdrop(photo, resting)
+    if (controls < 1f) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - controls }.padding(horizontal = 48.dp, vertical = 36.dp)) {
+            Clock(large = true, Modifier.align(Alignment.BottomStart).testTag("relogio-grande"))
+        }
+    }
     Box(
-        Modifier.fillMaxSize().drawBehind {
+        Modifier.fillMaxSize().graphicsLayer { alpha = controls }.drawBehind {
+            // Com foto, a cor do app vira só um brilho leve.
+            val strength = if (photo != null) 0.35f else 1f
             val light = Brush.radialGradient(
-                0f to lerp(accent, Color.Black, 0.25f).copy(alpha = 0.75f),
-                0.5f to lerp(accent, Color.Black, 0.45f).copy(alpha = 0.35f),
+                0f to lerp(accent, Color.Black, 0.25f).copy(alpha = 0.75f * strength),
+                0.5f to lerp(accent, Color.Black, 0.45f).copy(alpha = 0.35f * strength),
                 1f to Color.Transparent,
                 center = Offset(size.width / 2, size.height * 0.5f),
                 radius = size.width * 0.55f,
@@ -131,7 +139,7 @@ fun HomeScreen(
                 label = "nome do app",
             ) {
                 // A folga evita cortar a sombra durante a transição.
-                Text(it, Modifier.padding(16.dp), style = appNameStyle())
+                Text(it, Modifier.padding(16.dp), overflow = TextOverflow.Visible, style = appNameStyle())
             }
         }
     }
@@ -201,7 +209,7 @@ private fun Carousel(
 private fun appNameStyle() = MaterialTheme.typography.displaySmall.copy(
     fontWeight = FontWeight.SemiBold,
     letterSpacing = 0.5.sp,
-    shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 4f), blurRadius = 16f),
+    shadow = textShadow,
 )
 
 /** 0 no centro, 1 a partir de um cartão de distância. */
@@ -262,30 +270,13 @@ private fun EmptyHome(modifier: Modifier) = Column(modifier, horizontalAlignment
 
 @Composable
 private fun TopBar(onOpenSettings: () -> Unit, modifier: Modifier) {
-    val context = LocalContext.current
-    fun now() = System.currentTimeMillis().let {
-        DateFormat.getTimeFormat(context).format(Date(it)) to DateUtils.formatDateTime(
-            context,
-            it,
-            DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR,
-        )
-    }
-    val clock by produceState(now()) {
-        while (true) {
-            delay(60_000 - System.currentTimeMillis() % 60_000)
-            value = now()
-        }
-    }
     Row(
         // Margem para TVs que cortam as bordas da imagem.
         modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 27.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(clock.first, style = MaterialTheme.typography.headlineLarge)
-            Text(clock.second, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Clock(large = false)
         IconButton(onClick = onOpenSettings) {
             Icon(painterResource(R.drawable.settings), contentDescription = "Ajustes")
         }

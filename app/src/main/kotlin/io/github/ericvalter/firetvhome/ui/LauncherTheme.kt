@@ -35,6 +35,7 @@ private val outfit = FontFamily(
 
 private val typography = Typography().run {
     copy(
+        displayLarge = displayLarge.copy(fontFamily = outfit),
         displaySmall = displaySmall.copy(fontFamily = outfit),
         headlineLarge = headlineLarge.copy(fontFamily = outfit),
         headlineSmall = headlineSmall.copy(fontFamily = outfit),

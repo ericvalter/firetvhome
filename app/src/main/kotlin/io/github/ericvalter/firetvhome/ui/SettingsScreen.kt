@@ -2,7 +2,10 @@ package io.github.ericvalter.firetvhome.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -20,6 +23,9 @@ fun SettingsScreen(
     packageName: String,
     homeAllowed: Boolean,
     homeOn: Boolean,
+    photosAllowed: Boolean,
+    photoCount: Int,
+    onAllowPhotos: () -> Unit,
     onPickApps: () -> Unit,
     onToggleHome: () -> Unit,
     onOpenFireTvSettings: () -> Unit,
@@ -29,13 +35,25 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { first.requestFocus() }
 
     Column(
-        Modifier.padding(horizontal = 48.dp, vertical = 27.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 27.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Ajustes", style = MaterialTheme.typography.displaySmall)
         Button(onClick = onPickApps, modifier = Modifier.focusRequester(first)) { Text("Escolher aplicativos") }
         Button(onClick = onOpenFireTvSettings) { Text("Configurações do Fire TV") }
         Button(onClick = onOpenAmazonHome) { Text("Abrir a tela da Amazon") }
+
+        Text("Fotos no fundo", style = MaterialTheme.typography.titleLarge)
+        if (!photosAllowed) Button(onClick = onAllowPhotos) { Text("Permitir fotos") }
+        Text(
+            when {
+                !photosAllowed -> "O app precisa de permissão para ler as fotos guardadas na TV."
+                photoCount == 0 -> "Nenhuma foto na pasta Pictures/FireTVHome da TV."
+                photoCount == 1 -> "1 foto na pasta Pictures/FireTVHome da TV."
+                else -> "$photoCount fotos na pasta Pictures/FireTVHome da TV."
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         Text("Botão Home", style = MaterialTheme.typography.titleLarge)
         if (homeAllowed) {

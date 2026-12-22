@@ -21,7 +21,10 @@ class HomeButtonService : AccessibilityService() {
     public override fun onServiceConnected() {
         cover = HomeCover(this)
         connected = this
-        if (!launcherInFront) openLauncher()
+        // O sistema também reconecta o serviço se fechar o app por falta de memória.
+        // Aí o usuário pode estar vendo um filme, e nada deve abrir por cima.
+        val justBooted = SystemClock.elapsedRealtime() < BOOT_MILLIS
+        if (justBooted && !launcherInFront) openLauncher(resting = true)
     }
 
     override fun onDestroy() {
@@ -41,12 +44,13 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    private fun openLauncher() {
+    private fun openLauncher(resting: Boolean = false) {
         requestedAt = SystemClock.elapsedRealtime()
         cover.show()
         val withoutAnimation = ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
         startActivity(
             Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_RESTING, resting)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
             withoutAnimation,
         )
@@ -60,6 +64,7 @@ class HomeButtonService : AccessibilityService() {
 
     companion object {
         private const val TAG = "HomeButtonService"
+        private const val BOOT_MILLIS = 3 * 60_000L
 
         // O serviço e a tela rodam no mesmo processo.
         @Volatile

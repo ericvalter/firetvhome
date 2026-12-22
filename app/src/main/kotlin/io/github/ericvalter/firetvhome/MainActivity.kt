@@ -1,17 +1,26 @@
 package io.github.ericvalter.firetvhome
 
+import android.Manifest.permission.READ_EXTERNAL_STORAGE
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.ericvalter.firetvhome.apps.ChosenApps
 import io.github.ericvalter.firetvhome.apps.InstalledApps
 import io.github.ericvalter.firetvhome.domain.AppCatalog
@@ -20,15 +29,22 @@ import io.github.ericvalter.firetvhome.domain.AppSelection
 import io.github.ericvalter.firetvhome.domain.HomeRedirect
 import io.github.ericvalter.firetvhome.home.HomeButtonService
 import io.github.ericvalter.firetvhome.home.HomeButtonSwitch
+import io.github.ericvalter.firetvhome.photos.Photo
+import io.github.ericvalter.firetvhome.photos.PhotoLibrary
+import io.github.ericvalter.firetvhome.photos.rememberSlideshow
 import io.github.ericvalter.firetvhome.ui.AppPickerScreen
 import io.github.ericvalter.firetvhome.ui.HomeScreen
 import io.github.ericvalter.firetvhome.ui.LauncherTheme
 import io.github.ericvalter.firetvhome.ui.SettingsScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 private enum class Screen { HOME, SETTINGS, PICKER }
+
+private const val REST_AFTER_MILLIS = 30_000L
 
 class MainActivity : ComponentActivity() {
     private val apps by lazy { InstalledApps(this) }
@@ -39,28 +55,74 @@ class MainActivity : ComponentActivity() {
     private var saved by mutableStateOf<List<String>?>(null)
     private var selected by mutableStateOf<String?>(null)
     private var screen by mutableStateOf(Screen.HOME)
+    private val library by lazy { PhotoLibrary(this) }
+    private var photos by mutableStateOf<List<File>>(emptyList())
+    private var photosAllowed by mutableStateOf(false)
+    private val askPhotos = registerForActivityResult(RequestPermission()) { allowed ->
+        if (!allowed) warn("Permissão negada. Dá para liberar nas configurações do Fire TV.")
+    }
+
+    /** Parado: só a foto e o relógio. Qualquer tecla traz os apps de volta. */
+    private var resting by mutableStateOf(false)
+    private var lastKey by mutableLongStateOf(0L)
+    private var wakingKey: Int? = null
+
     private var homeOn by mutableStateOf(false)
     private var homeAllowed by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) resting = intent.getBooleanExtra(EXTRA_RESTING, false)
         setContent {
             LauncherTheme {
                 // Como tela inicial, Voltar não tem para onde ir.
                 BackHandler(enabled = screen != Screen.HOME || homeOn) {
                     screen = if (screen == Screen.PICKER) Screen.SETTINGS else Screen.HOME
                 }
-                installed?.let { Content(it) }
+                val showingPhotos = resting && screen == Screen.HOME && photos.isNotEmpty()
+                val photo by rememberSlideshow(library, photos, showingPhotos)
+                RestTimer()
+                installed?.let { Content(it, photo, showingPhotos && photo != null) }
             }
         }
     }
 
     @Composable
-    private fun Content(installed: List<AppEntry>) = when (screen) {
+    private fun RestTimer() {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(lastKey, screen, photos) {
+            if (screen != Screen.HOME || photos.isEmpty()) return@LaunchedEffect
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                delay(REST_AFTER_MILLIS)
+                resting = true
+            }
+        }
+    }
+
+    /** A tecla que acorda a tela não faz mais nada, para não abrir um app que não se via. */
+    @SuppressLint("RestrictedApi") // Alarme falso: é um método público de Activity.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val wasResting = resting && screen == Screen.HOME && photos.isNotEmpty()
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            lastKey = event.eventTime
+            resting = false
+            if (wasResting) wakingKey = event.keyCode
+        }
+        if (event.keyCode == wakingKey) {
+            if (event.action == KeyEvent.ACTION_UP) wakingKey = null
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    @Composable
+    private fun Content(installed: List<AppEntry>, photo: Photo?, resting: Boolean) = when (screen) {
         Screen.HOME -> HomeScreen(
             entries = AppSelection.visible(installed, saved),
             selected = selected,
             apps = apps,
+            photo = photo,
+            resting = resting,
             onSelect = { selected = it.packageName },
             onOpen = { if (!apps.open(it)) warn("Não foi possível abrir ${it.label}") },
             onOpenSettings = { screen = Screen.SETTINGS },
@@ -70,6 +132,9 @@ class MainActivity : ComponentActivity() {
             packageName = packageName,
             homeAllowed = homeAllowed,
             homeOn = homeOn,
+            photosAllowed = photosAllowed,
+            photoCount = photos.size,
+            onAllowPhotos = { askPhotos.launch(READ_EXTERNAL_STORAGE) },
             onPickApps = { screen = Screen.PICKER },
             onToggleHome = ::toggleHome,
             onOpenFireTvSettings = { openOrWarn(Intent(Settings.ACTION_SETTINGS)) },
@@ -87,9 +152,18 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshHomeButton()
         saved = chosen.load()
+        photosAllowed = library.isAllowed
         lifecycleScope.launch {
             installed = withContext(Dispatchers.IO) { AppCatalog.arrange(apps.list(), packageName) }
+            photos = withContext(Dispatchers.IO) { library.list() }
         }
+    }
+
+    override fun onPause() {
+        // Ao voltar de um app, os apps já estão à mão.
+        resting = false
+        wakingKey = null
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -100,6 +174,7 @@ class MainActivity : ComponentActivity() {
     /** O botão Home, com o launcher já aberto, volta dos ajustes para a tela inicial. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        resting = intent.getBooleanExtra(EXTRA_RESTING, false)
         screen = Screen.HOME
     }
 
@@ -131,4 +206,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun warn(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    companion object {
+        /** Abre mostrando a foto, como ao ligar a TV. */
+        const val EXTRA_RESTING = "mostrar_foto"
+    }
 }

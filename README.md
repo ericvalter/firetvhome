@@ -3,6 +3,7 @@
 Tela inicial própria para o Fire TV com Fire OS 7 ou 8: só os apps escolhidos e botão Home, sem anúncios. Os jogos retrô, via RetroArch, vêm em uma próxima etapa.
 
 - [Instalar na TV](docs/instalar-na-tv.md)
+- [Fotos no fundo](docs/fotos.md)
 - [Desenvolvimento e versões](docs/desenvolvimento.md)
 - [Decisões do projeto](docs/decisions)
 
@@ -13,6 +14,7 @@ Tela inicial própria para o Fire TV com Fire OS 7 ou 8: só os apps escolhidos 
 | `domain/` | Regras em Kotlin puro, sem Android |
 | `app/.../apps` | Apps instalados e escolhidos |
 | `app/.../home` | Captura do botão Home |
+| `app/.../photos` | Leitura e troca das fotos de fundo |
 | `app/.../ui` | Telas |
 
 ## Compilar

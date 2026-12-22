@@ -1,6 +1,8 @@
 package io.github.ericvalter.firetvhome
 
+import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.WRITE_SECURE_SETTINGS
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
@@ -8,23 +10,30 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
+import android.os.Environment
 import android.os.Looper
 import android.provider.Settings.Secure
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -235,6 +244,131 @@ class LauncherTest {
             compose.waitForIdle()
             assertEquals("outro/.Servico", services())
         }
+    }
+
+    /** Paisagem desenhada, para não versionar fotos de verdade. */
+    private fun samplePhoto(name: String, sky: Int, width: Int = 1920, height: Int = 1080) {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        paint.shader = LinearGradient(0f, 0f, 0f, h, sky, 0xFFFFE0B0.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+        paint.color = 0xFFFFF3D0.toInt()
+        canvas.drawCircle(w * 0.75f, h * 0.35f, h * 0.09f, paint)
+        paint.color = 0xFF2F5D50.toInt()
+        canvas.drawOval(-w * 0.2f, h * 0.6f, w * 0.7f, h * 1.5f, paint)
+        paint.color = 0xFF24483F.toInt()
+        canvas.drawOval(w * 0.35f, h * 0.68f, w * 1.3f, h * 1.6f, paint)
+        paint.color = 0xFF1B2A33.toInt()
+        for (x in listOf(0.27f, 0.33f)) {
+            canvas.drawCircle(w * x, h * 0.42f, h * 0.045f, paint)
+            canvas.drawRoundRect(w * x - h * 0.05f, h * 0.47f, w * x + h * 0.05f, h * 0.72f, 40f, 40f, paint)
+        }
+        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "FireTVHome")
+        folder.mkdirs()
+        File(folder, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+    }
+
+    private fun withPhotos(intent: Intent, block: (ActivityScenario<MainActivity>) -> Unit) {
+        shadowOf(app).grantPermissions(READ_EXTERNAL_STORAGE)
+        ActivityScenario.launch<MainActivity>(intent).use {
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Netflix"), 10_000)
+            block(it)
+        }
+    }
+
+    /** O relógio grande só existe com a foto em destaque. */
+    private fun assertControls(visible: Boolean) =
+        compose.onAllNodesWithTag("relogio-grande").assertCountEquals(if (visible) 0 else 1)
+
+    private fun waitForPhoto() {
+        compose.waitUntilAtLeastOneExists(hasTestTag("foto"), 10_000)
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+    }
+
+    @SuppressLint("RestrictedApi") // Alarme falso: é um método público de Activity.
+    private fun ActivityScenario<MainActivity>.sendKey(code: Int) {
+        onActivity {
+            it.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            it.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+    }
+
+    private val normal = Intent(app, MainActivity::class.java)
+    private val onBoot = Intent(normal).putExtra(MainActivity.EXTRA_RESTING, true)
+
+    @Test
+    fun `ao ligar mostra a foto e a primeira tecla so traz os apps`() {
+        samplePhoto("praia.jpg", 0xFF4A90C8.toInt())
+        withPhotos(onBoot) {
+            waitForPhoto()
+            screenshot("foto-parada")
+            assertControls(visible = false)
+
+            it.sendKey(KeyEvent.KEYCODE_DPAD_CENTER)
+            screenshot("foto-com-apps")
+            assertControls(visible = true)
+            assertNull(shadowOf(app).nextStartedActivity)
+        }
+    }
+
+    @Test
+    fun `sem mexer no controle volta para a foto`() {
+        samplePhoto("campo.jpg", 0xFF7A5AA8.toInt())
+        withPhotos(normal) {
+            waitForPhoto()
+            assertControls(visible = true)
+            compose.mainClock.advanceTimeBy(33_000)
+            compose.waitForIdle()
+            assertControls(visible = false)
+        }
+    }
+
+    @Test
+    fun `foto em pe aparece inteira e arquivo estragado e ignorado`() {
+        samplePhoto("retrato.jpg", 0xFFC86A4A.toInt(), width = 1080, height = 1620)
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "FireTVHome/ruim.jpg")
+            .writeText("isto não é uma foto")
+        withPhotos(onBoot) {
+            waitForPhoto()
+            screenshot("foto-em-pe")
+        }
+    }
+
+    @Test
+    fun `sem fotos a tela nunca some`() = withPhotos(onBoot) {
+        compose.mainClock.advanceTimeBy(60_000)
+        compose.waitForIdle()
+        assertControls(visible = true)
+    }
+
+    @Test
+    fun `ajustes contam as fotos ou pedem a permissao`() {
+        samplePhoto("a.jpg", Color.BLUE)
+        samplePhoto("b.jpg", Color.GREEN)
+        launcher {
+            openSettings()
+            compose.onNodeWithText("Permitir fotos").assertExists()
+        }
+        withPhotos(normal) {
+            openSettings()
+            compose.waitUntilAtLeastOneExists(hasText("2 fotos", substring = true), 10_000)
+        }
+    }
+
+    @Test
+    fun `servico reconectado muito depois de ligar a TV nao abre nada`() {
+        HomeButtonService.launcherFocusChanged(false)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        connectedService()
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertEquals(0, coverCount())
     }
 
     private fun connectedService(): HomeButtonService {
