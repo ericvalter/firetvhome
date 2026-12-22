@@ -46,6 +46,7 @@ class HomeCover(private val service: AccessibilityService) {
     }
 
     private companion object {
-        const val LIMIT_MILLIS = 1_500L
+        // Depois de um jogo pesado, o Android pode ter fechado o launcher, e ele abre do zero.
+        const val LIMIT_MILLIS = 5_000L
     }
 }

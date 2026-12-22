@@ -229,6 +229,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         leavingOnPurpose = false
+        HomeButtonService.launcherResumed(window)
         TimeLimitService.launcherShown(true)
         // Se alguém desligou o serviço por fora, ele volta aqui.
         if (limitStore.enabled && limitSwitch.isAllowed && !limitSwitch.isOn) limitSwitch.set(true)
@@ -306,6 +307,7 @@ class MainActivity : ComponentActivity() {
         wakingKey = null
         // Voltar aqui exige a senha de novo.
         if (screen == Screen.TIME_LIMIT) screen = Screen.SETTINGS
+        HomeButtonService.launcherPaused()
         TimeLimitService.launcherShown(false)
         super.onPause()
     }
@@ -318,6 +320,8 @@ class MainActivity : ComponentActivity() {
     /** O botão Home, com o launcher já aberto, volta dos ajustes para a tela inicial. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Se a tela já estava aberta, o Android não chama onResume.
+        HomeButtonService.launcherResumed(window)
         gameLauncher.cancelRetry()
         lastKey = SystemClock.uptimeMillis()
         resting = intent.getBooleanExtra(EXTRA_RESTING, false)

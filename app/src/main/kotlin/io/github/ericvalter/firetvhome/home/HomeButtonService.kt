@@ -5,14 +5,17 @@ import android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER
 import android.app.ActivityOptions
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.PixelCopy
+import android.view.ViewConfiguration
 import android.view.Window
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.content.edit
 import io.github.ericvalter.firetvhome.MainActivity
 import io.github.ericvalter.firetvhome.domain.HomeRedirect
 
@@ -25,12 +28,20 @@ class HomeButtonService : AccessibilityService() {
     private var requestedAt = 0L
     private var holdingHome = false
     private var leaving = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val openIfNeeded = Runnable { if (!launcherVisible) openLauncher() }
+    private val prefs by lazy { getSharedPreferences("botao_home", MODE_PRIVATE) }
+
+    /** Descoberto na prática, na primeira vez que o Home é apertado com o launcher na frente. */
+    private var receivesHome: Boolean
+        get() = prefs.getBoolean("recebe_home", false)
+        set(value) = prefs.edit { putBoolean("recebe_home", value) }
 
     /** O sistema conecta o serviço ao ligar a TV, então é aqui que o launcher inicia sozinho. */
     public override fun onServiceConnected() {
         cover = HomeCover(this)
         connected = this
-        filterKeys(launcherInFront)
+        updateKeyFilter()
         // O sistema também reconecta o serviço se fechar o app por falta de memória.
         // Aí o usuário pode estar vendo um filme, e nada deve abrir por cima.
         val justBooted = SystemClock.elapsedRealtime() < BOOT_MILLIS
@@ -49,6 +60,7 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onDestroy() {
         if (connected === this) {
+            handler.removeCallbacks(openIfNeeded)
             cover.hide()
             connected = null
         }
@@ -64,8 +76,12 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    /** Só com o launcher na frente: as teclas dos outros apps e dos jogos não passam por aqui. */
-    private fun filterKeys(on: Boolean) {
+    /**
+     * Fora do launcher, só vale a pena se a TV entregar a tecla Home. Sem isso, as teclas
+     * dos outros apps e dos jogos passariam por aqui à toa.
+     */
+    private fun updateKeyFilter() {
+        val on = launcherInFront || receivesHome
         val info = serviceInfo ?: return
         val flags = if (on) info.flags or FLAG_REQUEST_FILTER_KEY_EVENTS else info.flags and FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
         if (flags == info.flags) return
@@ -75,20 +91,36 @@ class HomeButtonService : AccessibilityService() {
 
     /**
      * Com o launcher na frente, segura a tecla Home antes que a tela da Amazon abra.
-     * Nem todo Fire OS entrega esta tecla; sem ela, vale a cobertura de [launcherLeft].
+     * Nos outros apps só observa, para que segurar Home continue abrindo o painel rápido.
+     * Nem todo Fire OS entrega esta tecla; sem ela, valem as outras coberturas.
      */
     public override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
-        if (event.action == KeyEvent.ACTION_UP) return holdingHome.also { holdingHome = false }
+        if (event.action == KeyEvent.ACTION_UP) {
+            if (!holdingHome) onHomeInOtherApp(event)
+            return holdingHome.also { holdingHome = false }
+        }
         if (event.repeatCount > 0) return holdingHome
         holdingHome = launcherInFront
         Log.i(TAG, "Tecla Home recebida, launcher na frente: $launcherInFront")
+        if (!receivesHome) receivesHome = true
         // Volta dos ajustes ou dos jogos para a tela inicial, sem sair do launcher.
         if (holdingHome) startLauncher()
         return holdingHome
     }
 
+    /** Cobre antes de a tela da Amazon abrir, em vez de esperar o aviso de que ela abriu. */
+    private fun onHomeInOtherApp(event: KeyEvent) {
+        val held = event.eventTime - event.downTime
+        if (launcherInFront || held >= ViewConfiguration.getLongPressTimeout()) return
+        if (SystemClock.elapsedRealtime() < pausedUntil) return
+        cover.show(limitMillis = LEFT_MILLIS)
+        // O aviso não vem se a tela da Amazon já era a da frente.
+        handler.postDelayed(openIfNeeded, OPEN_MILLIS)
+    }
+
     private fun openLauncher(resting: Boolean = false) {
+        handler.removeCallbacks(openIfNeeded)
         requestedAt = SystemClock.elapsedRealtime()
         cover.show()
         startLauncher(resting)
@@ -104,8 +136,7 @@ class HomeButtonService : AccessibilityService() {
         )
     }
 
-    private fun onLauncherShown() {
-        leaving = false
+    private fun onLauncherDrawn() {
         cover.hide()
         if (requestedAt > 0) Log.i(TAG, "Launcher visível em ${SystemClock.elapsedRealtime() - requestedAt} ms")
         requestedAt = 0
@@ -136,7 +167,12 @@ class HomeButtonService : AccessibilityService() {
         private const val UPDATE_MILLIS = 2 * 60_000L
 
         // Outro app também pode ter aberto, por um botão do controle: não o esconde por muito tempo.
-        private const val LEFT_MILLIS = 1_000L
+        private const val LEFT_MILLIS = 1_500L
+        private const val OPEN_MILLIS = 700L
+
+        /** Entre a tela ficar pronta e o sistema mostrá-la passam alguns quadros. */
+        private const val SETTLE_MILLIS = 100L
+        private const val DRAW_LIMIT_MILLIS = 1_000L
 
         // O serviço e a tela rodam no mesmo processo.
         @Volatile
@@ -145,12 +181,39 @@ class HomeButtonService : AccessibilityService() {
         // Ambos usados só na thread principal.
         private var connected: HomeButtonService? = null
         private var launcherInFront = false
+        private var launcherVisible = false
+        private var appearances = 0
 
-        /** A tela do launcher avisa quando passa a ser vista e quando sai da frente. */
+        /** A tela do launcher avisa quando passa a receber o controle e quando deixa de receber. */
         fun launcherFocusChanged(inFront: Boolean) {
             launcherInFront = inFront
-            connected?.filterKeys(inFront)
-            if (inFront) connected?.onLauncherShown()
+            connected?.updateKeyFilter()
+        }
+
+        /**
+         * O launcher voltou, mas ainda não foi desenhado: tirar a cobertura agora mostraria
+         * a tela da Amazon por alguns quadros. Espera o primeiro desenho.
+         */
+        fun launcherResumed(window: Window) {
+            launcherVisible = true
+            connected?.leaving = false
+            val view = window.decorView
+            val appearance = ++appearances
+            // Um aviso atrasado não pode tirar a cobertura de uma saída mais nova.
+            val drawn = Runnable { if (launcherVisible && appearance == appearances) connected?.onLauncherDrawn() }
+            view.post {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    view.viewTreeObserver.registerFrameCommitCallback { view.postDelayed(drawn, SETTLE_MILLIS) }
+                    view.invalidate()
+                }
+                // O Android 9 não avisa, e o aviso pode falhar.
+                view.postDelayed(drawn, DRAW_LIMIT_MILLIS)
+            }
+        }
+
+        fun launcherPaused() {
+            launcherVisible = false
+            appearances++
         }
 
         /**

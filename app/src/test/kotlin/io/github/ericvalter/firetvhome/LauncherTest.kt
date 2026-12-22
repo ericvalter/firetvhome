@@ -104,6 +104,7 @@ class LauncherTest {
     fun disconnectService() {
         service?.onDestroy()
         HomeButtonService.launcherFocusChanged(false)
+        HomeButtonService.launcherPaused()
     }
 
     private var service: HomeButtonService? = null
@@ -674,8 +675,10 @@ class LauncherTest {
         assertEquals(ComponentName(app, MainActivity::class.java), shadowOf(app).nextStartedActivity.component)
         assertEquals(1, coverCount())
 
-        HomeButtonService.launcherFocusChanged(true)
-        assertEquals(0, coverCount())
+        launcher {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertEquals(0, coverCount())
+        }
     }
 
     @Test
@@ -683,6 +686,19 @@ class LauncherTest {
         HomeButtonService.launcherFocusChanged(false)
         connectedService()
         assertEquals(1, coverCount())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
+        assertEquals(0, coverCount())
+    }
+
+    @Test
+    fun `a cobertura espera o launcher ser desenhado, nao so receber o foco`() = launcher { scenario ->
+        scenario.moveToState(Lifecycle.State.STARTED)
+        HomeButtonService.launcherFocusChanged(false)
+        connectedService()
+        assertEquals(1, coverCount())
+        HomeButtonService.launcherFocusChanged(true)
+        assertEquals(1, coverCount())
+        scenario.moveToState(Lifecycle.State.RESUMED)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
         assertEquals(0, coverCount())
     }
@@ -747,7 +763,28 @@ class LauncherTest {
     }
 
     @Test
-    fun `so filtra teclas com o launcher na frente`() {
+    fun `Home curto em outro app cobre a tela e abre o launcher, Home longo nao`() {
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        updatedAgo(minutes = 10)
+        val service = connectedService()
+        fun release(heldMillis: Long) = service.onKeyEvent(
+            KeyEvent(1_000, 1_000 + heldMillis, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_HOME, 0),
+        )
+        assertEquals(false, service.homeKey(KeyEvent.ACTION_DOWN))
+        assertEquals(false, release(heldMillis = 900))
+        assertEquals(0, coverCount())
+
+        assertEquals(false, service.homeKey(KeyEvent.ACTION_DOWN))
+        assertEquals(false, release(heldMillis = 80))
+        assertEquals(1, coverCount())
+        assertNull(shadowOf(app).nextStartedActivity)
+        // A tela da Amazon já estava na frente, então nenhum aviso chegou.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(ComponentName(app, MainActivity::class.java), shadowOf(app).nextStartedActivity.component)
+    }
+
+    @Test
+    fun `so filtra teclas de outros apps depois de saber que a TV entrega o Home`() {
         HomeButtonService.launcherFocusChanged(false)
         val service = connectedService()
         val info = connectToSystem(service)
@@ -757,6 +794,12 @@ class LauncherTest {
         assertEquals(true, filtering())
         HomeButtonService.launcherFocusChanged(false)
         assertEquals(false, filtering())
+
+        HomeButtonService.launcherFocusChanged(true)
+        service.homeKey(KeyEvent.ACTION_DOWN)
+        service.homeKey(KeyEvent.ACTION_UP)
+        HomeButtonService.launcherFocusChanged(false)
+        assertEquals(true, filtering())
     }
 
     /** Faz o papel do sistema, que guarda a configuração do serviço. Devolve como lê-la. */
@@ -795,7 +838,7 @@ class LauncherTest {
         connectedService()
         scenario.leave()
         assertEquals(1, coverCount())
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
         assertEquals(0, coverCount())
     }
 
