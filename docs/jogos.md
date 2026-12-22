@@ -64,6 +64,8 @@ Os GameSir Cyclone 2 e Nova Lite têm três modos Bluetooth, escolhidos com o co
 
 A luz fixa indica conexão com algum aparelho, que pode ser o celular ou o PC. Desligue o Bluetooth deles antes de parear.
 
+**Se ficar preso no pareamento**, olhe a luz do controle. Piscando devagar, ele procura um aparelho antigo e a TV não o vê. Segure **Home + Share** por 2 segundos, até piscar rápido, e escolha o controle na TV. Isso resolveu com o Cyclone 2. No Nova Lite, o manual indica **Home + Capture** por 3 segundos.
+
 ### Perfis dos controles
 
 O RetroArch não traz perfil para os GameSir, e o do controle do Fire TV tem o botão OK errado. Os perfis corrigidos ficam em `retroarch/autoconfig`. Na pasta deste repositório, com o `adb` no caminho:
