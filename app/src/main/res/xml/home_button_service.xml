@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Só recebe a troca de janela do launcher da Amazon; não lê o conteúdo da tela. -->
+<!-- Recebe a troca de janela do launcher da Amazon e, só com o nosso na frente, as teclas. Não lê o conteúdo da tela. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="false"
     android:description="@string/home_service_description"
     android:notificationTimeout="0"

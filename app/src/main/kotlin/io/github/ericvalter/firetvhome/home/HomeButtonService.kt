@@ -1,10 +1,17 @@
 package io.github.ericvalter.firetvhome.home
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
 import android.app.ActivityOptions
 import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
+import android.view.PixelCopy
+import android.view.Window
 import android.view.accessibility.AccessibilityEvent
 import io.github.ericvalter.firetvhome.MainActivity
 import io.github.ericvalter.firetvhome.domain.HomeRedirect
@@ -16,11 +23,14 @@ import io.github.ericvalter.firetvhome.domain.HomeRedirect
 class HomeButtonService : AccessibilityService() {
     private lateinit var cover: HomeCover
     private var requestedAt = 0L
+    private var holdingHome = false
+    private var leaving = false
 
     /** O sistema conecta o serviço ao ligar a TV, então é aqui que o launcher inicia sozinho. */
     public override fun onServiceConnected() {
         cover = HomeCover(this)
         connected = this
+        filterKeys(launcherInFront)
         // O sistema também reconecta o serviço se fechar o app por falta de memória.
         // Aí o usuário pode estar vendo um filme, e nada deve abrir por cima.
         val justBooted = SystemClock.elapsedRealtime() < BOOT_MILLIS
@@ -54,9 +64,37 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    /** Só com o launcher na frente: as teclas dos outros apps e dos jogos não passam por aqui. */
+    private fun filterKeys(on: Boolean) {
+        val info = serviceInfo ?: return
+        val flags = if (on) info.flags or FLAG_REQUEST_FILTER_KEY_EVENTS else info.flags and FLAG_REQUEST_FILTER_KEY_EVENTS.inv()
+        if (flags == info.flags) return
+        info.flags = flags
+        serviceInfo = info
+    }
+
+    /**
+     * Com o launcher na frente, segura a tecla Home antes que a tela da Amazon abra.
+     * Nem todo Fire OS entrega esta tecla; sem ela, vale a cobertura de [launcherLeft].
+     */
+    public override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
+        if (event.action == KeyEvent.ACTION_UP) return holdingHome.also { holdingHome = false }
+        if (event.repeatCount > 0) return holdingHome
+        holdingHome = launcherInFront
+        Log.i(TAG, "Tecla Home recebida, launcher na frente: $launcherInFront")
+        // Volta dos ajustes ou dos jogos para a tela inicial, sem sair do launcher.
+        if (holdingHome) startLauncher()
+        return holdingHome
+    }
+
     private fun openLauncher(resting: Boolean = false) {
         requestedAt = SystemClock.elapsedRealtime()
         cover.show()
+        startLauncher(resting)
+    }
+
+    private fun startLauncher(resting: Boolean = false) {
         val withoutAnimation = ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
         startActivity(
             Intent(this, MainActivity::class.java)
@@ -67,15 +105,38 @@ class HomeButtonService : AccessibilityService() {
     }
 
     private fun onLauncherShown() {
+        leaving = false
         cover.hide()
         if (requestedAt > 0) Log.i(TAG, "Launcher visível em ${SystemClock.elapsedRealtime() - requestedAt} ms")
         requestedAt = 0
+    }
+
+    /** Congela a imagem do launcher por cima de tudo até ele voltar. */
+    private fun coverWith(window: Window) {
+        leaving = true
+        val view = window.decorView
+        if (view.width == 0 || view.height == 0) return cover.show(limitMillis = LEFT_MILLIS)
+        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        try {
+            PixelCopy.request(window, image, { result ->
+                // O launcher pode já ter voltado. O foco não serve de teste: ele some depois da cópia.
+                if (connected === this && leaving) {
+                    cover.show(image.takeIf { result == PixelCopy.SUCCESS }, LEFT_MILLIS)
+                }
+            }, Handler(Looper.getMainLooper()))
+        } catch (_: IllegalArgumentException) {
+            // A janela já não tem imagem para copiar.
+            cover.show(limitMillis = LEFT_MILLIS)
+        }
     }
 
     companion object {
         private const val TAG = "HomeButtonService"
         private const val BOOT_MILLIS = 3 * 60_000L
         private const val UPDATE_MILLIS = 2 * 60_000L
+
+        // Outro app também pode ter aberto, por um botão do controle: não o esconde por muito tempo.
+        private const val LEFT_MILLIS = 1_000L
 
         // O serviço e a tela rodam no mesmo processo.
         @Volatile
@@ -88,7 +149,16 @@ class HomeButtonService : AccessibilityService() {
         /** A tela do launcher avisa quando passa a ser vista e quando sai da frente. */
         fun launcherFocusChanged(inFront: Boolean) {
             launcherInFront = inFront
+            connected?.filterKeys(inFront)
             if (inFront) connected?.onLauncherShown()
+        }
+
+        /**
+         * O launcher saiu da frente sem ter aberto nada: quase sempre foi o botão Home.
+         * A tela da Amazon só avisa depois de aparecer, então a cobertura vem antes dela.
+         */
+        fun launcherLeft(window: Window) {
+            connected?.coverWith(window)
         }
 
         /** Deixa a tela da Amazon abrir uma vez, a pedido do usuário. */

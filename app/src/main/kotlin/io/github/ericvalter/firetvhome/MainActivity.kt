@@ -94,6 +94,9 @@ class MainActivity : ComponentActivity() {
     private var lastKey by mutableLongStateOf(0L)
     private var wakingKey: Int? = null
 
+    /** O próprio launcher abriu outra tela; não foi o botão Home. */
+    private var leavingOnPurpose = false
+
     private var homeOn by mutableStateOf(false)
     private var homeAllowed by mutableStateOf(false)
 
@@ -178,7 +181,7 @@ class MainActivity : ComponentActivity() {
             enhancedPicture = enhancedPicture,
             photosAllowed = storageAllowed,
             photoCount = photos.size,
-            onAllowPhotos = { askStorage.launch(READ_EXTERNAL_STORAGE) },
+            onAllowPhotos = ::requestStorage,
             onPickApps = { screen = Screen.PICKER },
             onToggleHome = ::toggleHome,
             onTogglePicture = ::togglePicture,
@@ -198,7 +201,7 @@ class MainActivity : ComponentActivity() {
                 photo = photo,
                 storageAllowed = storageAllowed,
                 retroArchInstalled = retroArchInstalled,
-                onAllowStorage = { askStorage.launch(READ_EXTERNAL_STORAGE) },
+                onAllowStorage = ::requestStorage,
                 onSelect = { gameSystem = it },
                 onOpen = {
                     gameSystem = it
@@ -213,6 +216,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        leavingOnPurpose = false
         retryGame()
         refreshHomeButton()
         saved = chosen.load()
@@ -236,7 +240,12 @@ class MainActivity : ComponentActivity() {
         if (app == AppCatalog.GAMES) {
             // Os jogos podem ter chegado pelo computador com o launcher aberto.
             refreshGames()
-            if (storageAllowed && !retroArchSetup.isAllowed) askToWrite.launch(WRITE_EXTERNAL_STORAGE) else applyRetroArchSetup()
+            if (storageAllowed && !retroArchSetup.isAllowed) {
+                leavingOnPurpose = true
+                askToWrite.launch(WRITE_EXTERNAL_STORAGE)
+            } else {
+                applyRetroArchSetup()
+            }
             screen = Screen.GAMES
         } else if (!apps.open(app)) {
             warn("Não foi possível abrir ${app.label}")
@@ -260,6 +269,22 @@ class MainActivity : ComponentActivity() {
         if (!gameLauncher.launch(game, pictureChoice.enhanced)) warn("Instale o RetroArch na TV para abrir os jogos")
     }
 
+    private fun requestStorage() {
+        leavingOnPurpose = true
+        askStorage.launch(READ_EXTERNAL_STORAGE)
+    }
+
+    /** Apps, jogos e telas do sistema abertos daqui passam todos por este método. */
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        super.startActivity(intent, options)
+        leavingOnPurpose = true
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!leavingOnPurpose) HomeButtonService.launcherLeft(window)
+    }
+
     override fun onPause() {
         // Ao voltar de um app, os apps já estão à mão.
         resting = false
@@ -276,6 +301,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         gameLauncher.cancelRetry()
+        lastKey = SystemClock.uptimeMillis()
         resting = intent.getBooleanExtra(EXTRA_RESTING, false)
         screen = Screen.HOME
     }

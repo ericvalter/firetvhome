@@ -3,6 +3,9 @@ package io.github.ericvalter.firetvhome
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.Manifest.permission.WRITE_SECURE_SETTINGS
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
 import android.annotation.SuppressLint
 import android.app.Application
 import android.app.Instrumentation
@@ -52,7 +55,9 @@ import io.github.ericvalter.firetvhome.apps.ChosenApps
 import io.github.ericvalter.firetvhome.home.HomeButtonService
 import io.github.ericvalter.firetvhome.photos.PhotoLibrary
 import java.io.File
+import java.lang.reflect.Proxy
 import java.time.Duration
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -68,6 +73,8 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowWindowManagerImpl
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 /** Roda no Android 11, a versão por trás do Fire OS 8. */
 @OptIn(ExperimentalTestApi::class)
@@ -91,6 +98,15 @@ class LauncherTest {
         install("Apple TV", 0xFF8E8E93)
         install("Downloader", 0xFFFF7A00)
     }
+
+    /** O serviço conectado é guardado por processo, e os testes dividem o mesmo. */
+    @After
+    fun disconnectService() {
+        service?.onDestroy()
+        HomeButtonService.launcherFocusChanged(false)
+    }
+
+    private var service: HomeButtonService? = null
 
     private fun install(label: String, color: Long) {
         val component = ComponentName("teste.${label.lowercase().filter(Char::isLetter)}", "Main")
@@ -640,6 +656,7 @@ class LauncherTest {
 
     private fun connectedService(): HomeButtonService {
         val service = Robolectric.setupService(HomeButtonService::class.java)
+        this.service = service
         service.onServiceConnected()
         return service
     }
@@ -702,5 +719,93 @@ class LauncherTest {
         ShadowSystemClock.advanceBy(Duration.ofSeconds(6))
         show("HomeActivity_vNext")
         assertEquals(launcher, shadowOf(app).nextStartedActivity.component)
+    }
+
+    private fun HomeButtonService.homeKey(action: Int) = onKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_HOME))
+
+    @Test
+    fun `Home com o launcher na frente e segurado e nao cobre a tela`() {
+        HomeButtonService.launcherFocusChanged(true)
+        val service = connectedService()
+        assertEquals(true, service.homeKey(KeyEvent.ACTION_DOWN))
+        assertEquals(ComponentName(app, MainActivity::class.java), shadowOf(app).nextStartedActivity.component)
+        assertEquals(true, service.homeKey(KeyEvent.ACTION_UP))
+        assertEquals(0, coverCount())
+        assertEquals(false, service.onKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)))
+    }
+
+    @Test
+    fun `Home dentro de outro app segue para o sistema`() {
+        HomeButtonService.launcherFocusChanged(true)
+        val service = connectedService()
+        HomeButtonService.launcherFocusChanged(false)
+        assertEquals(false, service.homeKey(KeyEvent.ACTION_DOWN))
+        // O launcher pode aparecer antes de o botão ser solto.
+        HomeButtonService.launcherFocusChanged(true)
+        assertEquals(false, service.homeKey(KeyEvent.ACTION_UP))
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun `so filtra teclas com o launcher na frente`() {
+        HomeButtonService.launcherFocusChanged(false)
+        val service = connectedService()
+        val info = connectToSystem(service)
+        fun filtering() = info().flags and FLAG_REQUEST_FILTER_KEY_EVENTS != 0
+        assertEquals(false, filtering())
+        HomeButtonService.launcherFocusChanged(true)
+        assertEquals(true, filtering())
+        HomeButtonService.launcherFocusChanged(false)
+        assertEquals(false, filtering())
+    }
+
+    /** Faz o papel do sistema, que guarda a configuração do serviço. Devolve como lê-la. */
+    private fun connectToSystem(service: HomeButtonService): () -> AccessibilityServiceInfo {
+        var info = AccessibilityServiceInfo()
+        val type = Class.forName("android.accessibilityservice.IAccessibilityServiceConnection")
+        val system = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args ->
+            when (method.name) {
+                "getServiceInfo" -> info
+                "setServiceInfo" -> null.also { info = args[0] as AccessibilityServiceInfo }
+                else -> null
+            }
+        }
+        ReflectionHelpers.setField(AccessibilityService::class.java, service, "mConnectionId", 1)
+        ReflectionHelpers.callStaticMethod<Unit>(
+            Class.forName("android.view.accessibility.AccessibilityInteractionClient"),
+            "addConnection",
+            ClassParameter.from(Int::class.javaPrimitiveType, 1),
+            ClassParameter.from(type, system),
+        )
+        return { info }
+    }
+
+    /** O Android avisa a tela que o usuário saiu e depois tira o foco dela. */
+    private fun ActivityScenario<MainActivity>.leave() {
+        onActivity {
+            Instrumentation().callActivityOnUserLeaving(it)
+            it.onWindowFocusChanged(false)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `sair pelo Home cobre a tela da Amazon por pouco tempo`() = launcher { scenario ->
+        scenario.onActivity { it.onWindowFocusChanged(true) }
+        connectedService()
+        scenario.leave()
+        assertEquals(1, coverCount())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertEquals(0, coverCount())
+    }
+
+    @Test
+    fun `abrir um app pelo launcher nao cobre a tela`() = launcher { scenario ->
+        scenario.onActivity { it.onWindowFocusChanged(true) }
+        connectedService()
+        press(Key.DirectionCenter)
+        assertEquals("teste.netflix", shadowOf(app).nextStartedActivity.component?.packageName)
+        scenario.leave()
+        assertEquals(0, coverCount())
     }
 }
