@@ -41,6 +41,14 @@ Um pendrive com a mesma pasta `ROMs` também é lido.
 
 Em Configurações > Controles e dispositivos Bluetooth > Controles de jogos, adicione o controle. Nos GameSir Cyclone 2 e Nova Lite, segure **A + Home** até a luz piscar em amarelo, que é o modo Android.
 
+## Se o RetroArch abrir uma tela vazia, só com o título
+
+Falta a permissão de armazenamento. Feche o RetroArch com o comando abaixo e repita os três últimos comandos do passo 1:
+
+```
+.\adb shell am force-stop com.retroarch.ra32
+```
+
 ## Se um jogo não abrir
 
 Confira se o núcleo da tabela foi baixado. Este comando mostra o que o RetroArch recebeu:
