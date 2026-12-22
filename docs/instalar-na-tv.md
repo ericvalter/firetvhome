@@ -28,6 +28,7 @@ No launcher, abra **Ajustes (engrenagem) > Usar o botão Home**.
 ## Conferir
 
 - [ ] Home, dentro de outro app, abre o launcher.
+- [ ] Home, com o launcher já aberto, não mostra a tela da Amazon.
 - [ ] Ajustes (engrenagem) > Abrir a tela da Amazon abre e permanece nela.
 - [ ] Depois de reiniciar a TV, o launcher aparece sozinho.
 - [ ] Depois de tirar da tomada, também.
@@ -39,6 +40,8 @@ Se o Home não funcionar ou demorar, este comando mostra o que a TV informou ao 
 ```
 adb logcat -d -s HomeButtonService
 ```
+
+A linha `Tecla Home recebida` só aparece se a TV entregar a tecla Home ao app.
 
 ## Desfazer
 

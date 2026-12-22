@@ -1,7 +1,9 @@
 package io.github.ericvalter.firetvhome.home
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.graphics.drawable.BitmapDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -9,20 +11,23 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import io.github.ericvalter.firetvhome.R
 
-/** Cobre a tela da Amazon com o nosso fundo enquanto o launcher não aparece. */
+/** Cobre a tela da Amazon com o nosso fundo, ou uma imagem, enquanto o launcher não aparece. */
 class HomeCover(private val service: AccessibilityService) {
     private val windows = service.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val hideLater = Runnable { hide() }
     private var view: View? = null
 
-    fun show() {
+    /** Se já houver cobertura, ela continua a mesma e só ganha mais tempo. */
+    fun show(image: Bitmap? = null, limitMillis: Long = LIMIT_MILLIS) {
         handler.removeCallbacks(hideLater)
         // Nunca deixa a TV coberta se o launcher não abrir.
-        handler.postDelayed(hideLater, LIMIT_MILLIS)
+        handler.postDelayed(hideLater, limitMillis)
         if (view != null) return
 
-        val cover = View(service).apply { setBackgroundResource(R.drawable.background) }
+        val cover = View(service).apply {
+            if (image == null) setBackgroundResource(R.drawable.background) else background = BitmapDrawable(resources, image)
+        }
         val params = LayoutParams(
             LayoutParams.MATCH_PARENT,
             LayoutParams.MATCH_PARENT,
