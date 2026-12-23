@@ -7,7 +7,13 @@ import java.time.LocalDateTime
 const val DAY_MINUTES = 24 * 60
 
 /** Regra de um dia. Tempo nulo é sem limite; de 0 a 24h é qualquer horário. */
-data class DayRule(val limitMinutes: Int?, val fromMinute: Int = 0, val untilMinute: Int = DAY_MINUTES)
+data class DayRule(val limitMinutes: Int?, val fromMinute: Int = 0, val untilMinute: Int = DAY_MINUTES) {
+    /** Os mesmos passos das telas: tempo de 15 em 15 minutos, horário de 30 em 30. */
+    val isValid: Boolean
+        get() = (limitMinutes == null || limitMinutes in 15..12 * 60 && limitMinutes % 15 == 0) &&
+            fromMinute >= 0 && fromMinute < untilMinute && untilMinute <= DAY_MINUTES &&
+            fromMinute % 30 == 0 && untilMinute % 30 == 0
+}
 
 data class LimitRules(val weekdays: DayRule = DayRule(120), val weekend: DayRule = DayRule(180)) {
     fun on(day: DayOfWeek): DayRule = if (day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) weekend else weekdays

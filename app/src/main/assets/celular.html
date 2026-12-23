@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17324D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tempo de TV">
+<link rel="icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<title>Tempo de TV</title>
+<style>
+  :root { --bg: #101418; --card: #1c242c; --line: #33404c; --text: #f2f4f6; --soft: #c5ccd3; --accent: #ffb454; --on-accent: #2b1a00; }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color-scheme: dark; }
+  body {
+    margin: 0 auto; max-width: 480px; min-height: 100vh; color: var(--text);
+    font: 17px/1.4 system-ui, sans-serif; background: linear-gradient(#17324d, var(--bg) 420px);
+    padding: calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  [hidden] { display: none !important; }
+  h1 { font-size: 22px; margin: 0 0 20px; font-weight: 600; }
+  h2 { font-size: 17px; margin: 0; font-weight: 600; }
+  section { background: var(--card); border-radius: 18px; padding: 16px; margin-top: 14px; }
+  button, select, input { font: inherit; color: inherit; }
+  button { min-height: 48px; border: 0; border-radius: 14px; background: #2b3641; padding: 0 14px; font-weight: 500; cursor: pointer; touch-action: manipulation; }
+  button:active { filter: brightness(1.25); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .main { background: var(--accent); color: var(--on-accent); font-weight: 600; width: 100%; }
+  .soft { color: var(--soft); }
+  .status { text-align: center; padding: 14px 0 6px; }
+  .big { font-size: 46px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; border-radius: 4px; background: #2b3641; margin: 18px 0 8px; overflow: hidden; }
+  .bar div { height: 100%; background: var(--accent); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+  .row + .row { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+  .step { display: flex; align-items: center; gap: 6px; }
+  .step button { width: 48px; font-size: 24px; padding: 0; }
+  .row > span:first-child { white-space: nowrap; }
+  .waiting button { opacity: .6; }
+  .step { min-width: 0; }
+  .step output { min-width: 88px; text-align: center; font-variant-numeric: tabular-nums; }
+  select { min-height: 48px; border: 0; border-radius: 14px; background: #2b3641; padding: 0 12px; }
+  .switch { appearance: none; width: 56px; height: 32px; border-radius: 16px; background: #46535f; position: relative; margin: 0; flex: none; cursor: pointer; }
+  .switch::after { content: ""; position: absolute; inset: 4px auto 4px 4px; width: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(24px); }
+  .notice { background: #4a3410; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+  #senha { width: 100%; min-height: 60px; font-size: 32px; letter-spacing: .5em; text-align: center; background: #101418; border: 1px solid var(--line); border-radius: 14px; margin: 12px 0; padding-left: .5em; }
+  .error { color: var(--accent); min-height: 1.4em; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<h1>Tempo de TV</h1>
+<div id="aviso" class="notice" role="status" hidden></div>
+
+<form id="entrada" hidden>
+  <section>
+    <label for="senha">Senha do limite de tempo</label>
+    <input id="senha" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+    <p id="erro" class="error" role="alert"></p>
+    <button class="main">Entrar</button>
+  </section>
+</form>
+
+<main id="painel" hidden>
+  <div class="status">
+    <div id="titulo" class="soft"></div>
+    <div id="valor" class="big"></div>
+    <div class="bar" id="barra"><div></div></div>
+    <div id="detalhe" class="soft"></div>
+  </div>
+
+  <button id="bloquear" class="main" style="margin-top: 14px"></button>
+
+  <section>
+    <h2>Dar mais tempo hoje</h2>
+    <div class="grid">
+      <button data-dar="15">15 minutos</button>
+      <button data-dar="30">30 minutos</button>
+      <button data-dar="60">1 hora</button>
+      <button data-dar="">O resto do dia</button>
+    </div>
+  </section>
+
+  <section>
+    <label class="row"><span><h2>Limitar o tempo de TV</h2></span><input id="ligado" class="switch" type="checkbox"></label>
+  </section>
+
+  <div id="regras"></div>
+
+  <section>
+    <button id="zerar" style="width: 100%">Zerar o uso de hoje</button>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const DAYS = { semana: "Segunda a sexta", fim_de_semana: "Sábado e domingo" };
+const LIMITS = [...Array(48).keys()].map(i => (i + 1) * 15).concat(null);
+let state = null, busy = 0, session = null;
+// Em navegação privada o navegador pode recusar guardar; aí a senha vale só enquanto a página estiver aberta.
+try { session = localStorage.getItem("sessao"); } catch {}
+
+function keep(value) {
+  session = value;
+  try { value ? localStorage.setItem("sessao", value) : localStorage.removeItem("sessao"); } catch {}
+}
+const duration = m => m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+const hour = m => m === 1440 ? "Meia-noite" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+function notice(text) { $("aviso").textContent = text; $("aviso").hidden = !text; }
+
+async function call(action, body) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 8000);
+  try {
+    const answer = await fetch(action, {
+      method: body ? "POST" : "GET",
+      headers: { "X-Sessao": session || "" },
+      body: body && JSON.stringify(body),
+      signal: stop.signal,
+    });
+    return { status: answer.status, data: answer.status === 404 ? {} : await answer.json() };
+  } finally { clearTimeout(timer); }
+}
+
+async function send(action, body) {
+  if (body) { busy++; $("painel").classList.add("waiting"); }
+  const turn = busy;
+  try {
+    const { status, data } = await call(action, body);
+    if (status === 401) { keep(null); return login(); }
+    if (status === 404) return notice("Este acesso foi desligado na TV. Abra Limite de tempo > Controlar pelo celular na TV e leia o código novo.");
+    if (status !== 200) return notice(data.erro);
+    // Uma resposta antiga não pode desfazer na tela o toque mais novo.
+    if (turn === busy) show(data);
+  } catch {
+    notice("Não achei a TV. Veja se ela está ligada e se o celular está no Wi-Fi de casa.");
+    // O que está na tela pode não ser o que a TV guardou.
+    if (body && state && turn === busy) show(state, true);
+  } finally {
+    if (turn === busy) $("painel").classList.remove("waiting");
+  }
+}
+
+function login() {
+  $("painel").hidden = true;
+  $("entrada").hidden = false;
+  $("senha").focus();
+}
+
+$("entrada").onsubmit = async event => {
+  event.preventDefault();
+  $("erro").textContent = "";
+  try {
+    const { status, data } = await call("entrar", { senha: $("senha").value });
+    if (status === 200) { keep(data.sessao); $("entrada").hidden = true; notice(""); send("estado"); }
+    else $("erro").textContent = data.erro || "Este acesso foi desligado na TV.";
+  } catch { $("erro").textContent = "Não achei a TV. Confira o Wi-Fi."; }
+  $("senha").value = "";
+};
+$("senha").oninput = () => { if ($("senha").value.length === 4) $("entrada").requestSubmit(); };
+
+function show(data, keepNotice) {
+  state = data;
+  $("entrada").hidden = true;
+  $("painel").hidden = false;
+  const locked = data.bloqueio;
+  const rule = data[data.hoje];
+  if (!keepNotice) notice((data.ligado || locked) && !data.funcionando
+    ? "O bloqueio não está funcionando na TV agora. Aperte Home na TV e espere alguns segundos." : "");
+
+  const used = Math.floor(data.usado / 60);
+  let title = "Faltam", value = "";
+  if (locked) {
+    title = { agora: "Bloqueada por você", tempo: "O tempo de hoje acabou", horario: "Fora do horário" }[locked];
+    value = "TV bloqueada";
+  } else if (!data.ligado) { title = "Limite desligado"; value = "TV livre"; }
+  else if (data.restante === null) { title = "Hoje"; value = "Sem limite"; }
+  else value = duration(Math.ceil(data.restante / 60));
+  $("titulo").textContent = title;
+  $("valor").textContent = value;
+  const free = data.liberado > 0 ? ` Mais ${duration(Math.ceil(data.liberado / 60))} liberados.` : "";
+  $("detalhe").textContent = rule.minutos && data.ligado
+    ? `${duration(used)} de ${duration(rule.minutos)} usados hoje.${free}` : `${duration(used)} usados hoje.${free}`;
+  $("barra").hidden = !(rule.minutos && data.ligado);
+  $("barra").firstElementChild.style.width = rule.minutos ? Math.min(100, used / rule.minutos * 100) + "%" : "0";
+  $("bloquear").textContent = locked === "agora" ? "Tirar o bloqueio" : "Bloquear a TV agora";
+  $("bloquear").hidden = !!locked && locked !== "agora";
+  $("ligado").checked = data.ligado;
+  for (const name in DAYS) fill(name, data[name]);
+}
+
+function build(name) {
+  const card = document.createElement("section");
+  card.id = name;
+  card.innerHTML = `<h2>${DAYS[name]}</h2>
+    <div class="row" style="margin-top: 8px"><span>Tempo por dia</span>
+      <span class="step"><button aria-label="Menos tempo">−</button><output></output><button aria-label="Mais tempo">+</button></span></div>
+    <label class="row"><span>A partir de</span><select></select></label>
+    <label class="row"><span>Até</span><select></select></label>`;
+  const [less, more] = card.querySelectorAll("button"), [from, until] = card.querySelectorAll("select");
+  const step = by => {
+    const at = LIMITS.indexOf(state[name].minutos) + by;
+    if (at >= 0 && at < LIMITS.length) change(name, { minutos: LIMITS[at] });
+  };
+  less.onclick = () => step(-1);
+  more.onclick = () => step(1);
+  from.onchange = () => change(name, { das: +from.value });
+  until.onchange = () => change(name, { ate: +until.value });
+  $("regras").append(card);
+}
+
+function fill(name, rule) {
+  const card = $(name), [from, until] = card.querySelectorAll("select");
+  card.querySelector("output").textContent = rule.minutos === null ? "Sem limite" : duration(rule.minutos);
+  options(from, 0, rule.ate - 30, rule.das);
+  options(until, rule.das + 30, 1440, rule.ate);
+}
+
+function options(select, first, last, value) {
+  // Refazer a lista fecharia a escolha aberta no celular.
+  if (select.dataset.range !== `${first}-${last}`) {
+    select.replaceChildren();
+    for (let m = first; m <= last; m += 30) select.add(new Option(hour(m), m));
+    select.dataset.range = `${first}-${last}`;
+  }
+  select.value = value;
+}
+
+let waiting = null;
+function change(name, part) {
+  state[name] = { ...state[name], ...part };
+  fill(name, state[name]);
+  // Junta vários toques seguidos em um pedido só.
+  busy++;
+  clearTimeout(waiting);
+  waiting = setTimeout(() => {
+    waiting = null;
+    send("estado", { semana: state.semana, fim_de_semana: state.fim_de_semana });
+  }, 500);
+}
+
+Object.keys(DAYS).forEach(build);
+document.querySelectorAll("[data-dar]").forEach(button => {
+  button.onclick = () => send("dar", { minutos: button.dataset.dar ? +button.dataset.dar : null });
+});
+$("bloquear").onclick = () => send(state.bloqueio === "agora" ? "desbloquear" : "bloquear", {});
+$("ligado").onchange = () => send("estado", { ligado: $("ligado").checked });
+$("zerar").onclick = () => { if (confirm("Zerar o uso de hoje? A contagem recomeça do zero.")) send("zerar", {}); };
+
+const refresh = () => { if (session && !waiting && !document.hidden) send("estado"); };
+setInterval(refresh, 10000);
+document.addEventListener("visibilitychange", refresh);
+session ? send("estado") : login();
+</script>
+</body>
+</html>

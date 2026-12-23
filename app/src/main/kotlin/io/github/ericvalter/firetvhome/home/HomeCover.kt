@@ -10,6 +10,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import io.github.ericvalter.firetvhome.R
+import io.github.ericvalter.firetvhome.limit.TimeLimitService
 
 /** Cobre a tela da Amazon com o nosso fundo, ou uma imagem, enquanto o launcher não aparece. */
 class HomeCover(private val service: AccessibilityService) {
@@ -20,6 +21,8 @@ class HomeCover(private val service: AccessibilityService) {
 
     /** Se já houver cobertura, ela continua a mesma e só ganha mais tempo. */
     fun show(image: Bitmap? = null, limitMillis: Long = LIMIT_MILLIS) {
+        // O bloqueio do limite de tempo já cobre a tela da Amazon e precisa continuar visível.
+        if (TimeLimitService.isLocking) return
         handler.removeCallbacks(hideLater)
         // Nunca deixa a TV coberta se o launcher não abrir.
         handler.postDelayed(hideLater, limitMillis)

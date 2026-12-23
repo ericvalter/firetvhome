@@ -28,6 +28,9 @@ import io.github.ericvalter.firetvhome.ui.TimeWarning
 sealed interface Lock {
     data class Time(val reason: BlockReason?, val rules: LimitRules) : Lock
     data object Settings : Lock
+
+    /** Pedido pelo celular. A senha tira o bloqueio e as regras do dia continuam. */
+    data object Now : Lock
 }
 
 /** Tela inteira por cima de qualquer app. Recebe o controle, então nada embaixo é acionado. */

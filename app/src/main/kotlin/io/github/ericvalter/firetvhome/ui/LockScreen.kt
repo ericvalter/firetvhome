@@ -45,7 +45,7 @@ private enum class Step { MESSAGE, PIN, TIME }
 
 @Composable
 fun LockScreen(lock: Lock, checkPin: (String) -> String?, onAllow: (Int?) -> Unit, onCancel: (() -> Unit)?) {
-    var step by remember { mutableStateOf(if (lock is Lock.Time) Step.MESSAGE else Step.PIN) }
+    var step by remember { mutableStateOf(if (lock == Lock.Settings) Step.PIN else Step.MESSAGE) }
     fun back() = if (onCancel != null) onCancel() else step = Step.MESSAGE
 
     Box(
@@ -62,9 +62,9 @@ fun LockScreen(lock: Lock, checkPin: (String) -> String?, onAllow: (Int?) -> Uni
         },
     ) {
         when (step) {
-            Step.MESSAGE -> Message((lock as? Lock.Time)?.reason) { step = Step.PIN }
+            Step.MESSAGE -> Message(lock) { step = Step.PIN }
             Step.PIN -> PinPad(
-                title = if (lock is Lock.Time) "Senha para liberar a TV" else "Senha para abrir as configurações",
+                title = if (lock == Lock.Settings) "Senha para abrir as configurações" else "Senha para liberar a TV",
                 onComplete = { pin ->
                     checkPin(pin).also { error ->
                         if (error == null) if (lock is Lock.Time) step = Step.TIME else onAllow(null)
@@ -78,7 +78,7 @@ fun LockScreen(lock: Lock, checkPin: (String) -> String?, onAllow: (Int?) -> Uni
 }
 
 @Composable
-private fun Message(reason: BlockReason?, onUnlock: () -> Unit) {
+private fun Message(lock: Lock, onUnlock: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     Clock(large = false, modifier = Modifier.padding(horizontal = 48.dp, vertical = 27.dp))
@@ -87,13 +87,17 @@ private fun Message(reason: BlockReason?, onUnlock: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val late = reason == BlockReason.OUT_OF_HOURS
+        val (title, detail) = when {
+            lock == Lock.Now -> "Pausa na TV" to "A TV foi bloqueada pelo celular."
+            (lock as? Lock.Time)?.reason == BlockReason.OUT_OF_HOURS -> "Agora não é hora de TV" to "A TV volta no horário combinado."
+            else -> "O tempo de TV de hoje acabou" to "Amanhã tem mais."
+        }
         Text(
-            if (late) "Agora não é hora de TV" else "O tempo de TV de hoje acabou",
+            title,
             style = MaterialTheme.typography.displaySmall,
         )
         Text(
-            if (late) "A TV volta no horário combinado." else "Amanhã tem mais.",
+            detail,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

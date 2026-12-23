@@ -43,6 +43,7 @@ import io.github.ericvalter.firetvhome.limit.TimeLimitService
 import io.github.ericvalter.firetvhome.photos.Photo
 import io.github.ericvalter.firetvhome.photos.PhotoLibrary
 import io.github.ericvalter.firetvhome.photos.rememberSlideshow
+import io.github.ericvalter.firetvhome.remote.RemoteControl
 import io.github.ericvalter.firetvhome.ui.AppPickerScreen
 import io.github.ericvalter.firetvhome.ui.GameListScreen
 import io.github.ericvalter.firetvhome.ui.GamesScreen
@@ -204,6 +205,8 @@ class MainActivity : ComponentActivity() {
             store = limitStore,
             onSwitch = ::switchTimeLimit,
             onEditing = TimeLimitService::editing,
+            remote = RemoteControl.of(this),
+            onRemote = ::switchRemote,
             onExit = { screen = Screen.SETTINGS },
         )
         Screen.GAMES -> games?.let { found ->
@@ -232,7 +235,8 @@ class MainActivity : ComponentActivity() {
         HomeButtonService.launcherResumed(window)
         TimeLimitService.launcherShown(true)
         // Se alguém desligou o serviço por fora, ele volta aqui.
-        if (limitStore.enabled && limitSwitch.isAllowed && !limitSwitch.isOn) limitSwitch.set(true)
+        TimeLimitService.sync(this)
+        RemoteControl.of(this).update()
         retryGame()
         refreshHomeButton()
         saved = chosen.load()
@@ -340,8 +344,14 @@ class MainActivity : ComponentActivity() {
 
     private fun switchTimeLimit(on: Boolean) {
         limitStore.enabled = on
-        limitSwitch.set(on)
+        TimeLimitService.sync(this)
         TimeLimitService.refresh()
+    }
+
+    private fun switchRemote(on: Boolean) {
+        limitStore.remoteOn = on
+        TimeLimitService.sync(this)
+        RemoteControl.of(this).update()
     }
 
     private fun toggleHome() {

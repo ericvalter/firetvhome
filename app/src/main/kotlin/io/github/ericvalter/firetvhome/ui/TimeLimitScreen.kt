@@ -34,9 +34,10 @@ import io.github.ericvalter.firetvhome.domain.LimitRules
 import io.github.ericvalter.firetvhome.domain.Remaining
 import io.github.ericvalter.firetvhome.domain.Usage
 import io.github.ericvalter.firetvhome.limit.LimitStore
+import io.github.ericvalter.firetvhome.remote.RemoteControl
 import kotlinx.coroutines.delay
 
-private enum class Page { ASK_PIN, NEW_PIN, REPEAT_PIN, RULES, ALLOW }
+private enum class Page { ASK_PIN, NEW_PIN, REPEAT_PIN, RULES, ALLOW, PHONE }
 
 private const val STEP_MINUTES = 15
 private const val HOUR_STEP_MINUTES = 30
@@ -46,7 +47,14 @@ private val limits: List<Int?> = (STEP_MINUTES..12 * 60 step STEP_MINUTES).toLis
 
 /** Só abre com a senha. Sem senha ainda, começa criando uma. */
 @Composable
-fun TimeLimitScreen(store: LimitStore, onSwitch: (Boolean) -> Unit, onEditing: (Boolean) -> Unit, onExit: () -> Unit) {
+fun TimeLimitScreen(
+    store: LimitStore,
+    remote: RemoteControl,
+    onSwitch: (Boolean) -> Unit,
+    onRemote: (Boolean) -> Unit,
+    onEditing: (Boolean) -> Unit,
+    onExit: () -> Unit,
+) {
     var page by remember { mutableStateOf(if (store.hasPin) Page.ASK_PIN else Page.NEW_PIN) }
     var firstPin by remember { mutableStateOf("") }
     // Trocar a senha volta às regras; antes de entrar, Voltar sai.
@@ -100,7 +108,24 @@ fun TimeLimitScreen(store: LimitStore, onSwitch: (Boolean) -> Unit, onEditing: (
             store.allow(it)
             page = Page.RULES
         }
-        Page.RULES -> Rules(store, onSwitch, onAllow = { page = Page.ALLOW }, onNewPin = { page = Page.NEW_PIN })
+        Page.PHONE -> PhonePage(
+            url = remember { remote.url },
+            onDone = ::back,
+            onTurnOff = {
+                onRemote(false)
+                page = Page.RULES
+            },
+        )
+        Page.RULES -> Rules(
+            store,
+            onSwitch,
+            onAllow = { page = Page.ALLOW },
+            onNewPin = { page = Page.NEW_PIN },
+            onPhone = {
+                onRemote(true)
+                page = Page.PHONE
+            },
+        )
     }
 }
 
@@ -110,6 +135,7 @@ private fun Rules(
     onSwitch: (Boolean) -> Unit,
     onAllow: () -> Unit,
     onNewPin: () -> Unit,
+    onPhone: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
@@ -124,6 +150,9 @@ private fun Rules(
     val today by produceState(store.usage to store.remaining, rules, changes) {
         while (true) {
             value = store.usage to store.remaining
+            // O celular pode ter mudado as regras com esta tela aberta.
+            rules = store.rules
+            enabled = store.enabled
             delay(5_000)
         }
     }
@@ -140,6 +169,14 @@ private fun Rules(
         }
         DayRules("Segunda a sexta", rules.weekdays) { save(rules.copy(weekdays = it(rules.weekdays))) }
         DayRules("Sábado e domingo", rules.weekend) { save(rules.copy(weekend = it(rules.weekend))) }
+        Text("Celular", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleLarge)
+        ListItem(
+            selected = false,
+            onClick = onPhone,
+            headlineContent = { Text("Controlar pelo celular") },
+            supportingContent = { Text("Mostra um código para abrir o controle no Wi-Fi de casa.") },
+            trailingContent = { Text(if (store.remoteOn) "Ligado" else "Desligado") },
+        )
         Text("Segurança", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleLarge)
         Toggle(
             "Pedir senha nas configurações do Fire TV",

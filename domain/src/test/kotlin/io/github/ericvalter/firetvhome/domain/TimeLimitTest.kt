@@ -78,6 +78,14 @@ class TimeLimitTest {
     }
 
     @Test
+    fun `regra vinda do celular precisa ser possivel nas telas`() {
+        assertTrue(DayRule(null).isValid)
+        assertTrue(DayRule(90, 8 * 60, 20 * 60 + 30).isValid)
+        listOf(DayRule(0), DayRule(20), DayRule(13 * 60), DayRule(60, 600, 600), DayRule(60, -30, 600), DayRule(60, 0, 1470), DayRule(60, 10, 600))
+            .forEach { assertFalse("$it", it.isValid) }
+    }
+
+    @Test
     fun `senha confere sem ficar guardada`() {
         val sealed = Pin.seal("4821")
         assertTrue(Pin.matches("4821", sealed))

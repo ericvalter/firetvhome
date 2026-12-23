@@ -16,9 +16,20 @@ Esquerda e direita mudam cada valor. As mudanças valem ao sair da tela.
 - O uso zera à meia-noite.
 - Com **Pedir senha nas configurações do Fire TV** ligado, elas também pedem a senha.
 
+## Pelo celular
+
+Na TV, em **Limite de tempo > Controlar pelo celular**, aparece um código. Com o celular no mesmo Wi-Fi, leia o código com a câmera, digite a senha e adicione a página à tela inicial do celular. Funciona em Android e iPhone.
+
+Dali dá para mudar tempo e horários, ver o uso, dar mais tempo, ligar ou desligar o limite e bloquear a TV na hora. O bloqueio na hora vale até ser tirado no celular ou com a senha na TV.
+
+- Só funciona em casa, com a TV ligada. Dormindo, ela pode não responder.
+- Redes de convidados costumam impedir que um aparelho veja o outro.
+- Se o roteador der outro endereço à TV, o ícone para de funcionar: leia o código de novo. Reservar o endereço da TV no roteador evita isso.
+- Trocar a senha obriga cada celular a digitá-la de novo. **Desligar o controle pelo celular** desconecta todos e troca o código.
+
 ## Se a TV ficar presa ou a senha for esquecida
 
-Pelo computador, este comando desliga o limite e apaga a senha. As regras ficam guardadas.
+Pelo computador, este comando desliga o limite e o controle pelo celular e apaga a senha. As regras ficam guardadas.
 
 ```
 adb shell am broadcast -n io.github.ericvalter.firetvhome.debug/io.github.ericvalter.firetvhome.limit.ResetLimitReceiver
@@ -39,5 +50,7 @@ adb uninstall io.github.ericvalter.firetvhome.debug
 - [ ] Reiniciar a TV não devolve o tempo usado.
 - [ ] As configurações do Fire TV pedem a senha.
 - [ ] O aviso aparece por cima de um vídeo.
+- [ ] O código abre a página no celular, e bloquear por lá cobre a TV em seguida.
+- [ ] A página responde com um aplicativo aberto na TV, e não só com a tela inicial.
 
 `adb logcat -d -s TimeLimitService` mostra quando e por que bloqueou.

@@ -18,6 +18,8 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import io.github.ericvalter.firetvhome.MainActivity
 import io.github.ericvalter.firetvhome.domain.TimeLimit
+import io.github.ericvalter.firetvhome.home.HomeButtonSwitch
+import io.github.ericvalter.firetvhome.remote.RemoteControl
 
 /**
  * Conta o tempo de TV e cobre a tela quando ele acaba.
@@ -63,6 +65,7 @@ class TimeLimitService : AccessibilityService() {
             serviceInfo = info
         }
         lastTick = SystemClock.elapsedRealtime()
+        RemoteControl.of(this).update()
         onTick()
     }
 
@@ -88,13 +91,13 @@ class TimeLimitService : AccessibilityService() {
         // Com a TV dormindo os ciclos param; esse intervalo não é uso.
         val seconds = ((now - lastTick) / 1000).coerceAtMost(MAX_STEP_SECONDS)
         lastTick += if (now - lastTick > MAX_STEP_SECONDS * 1000) now - lastTick else seconds * 1000
-        if (!store.enabled) {
+        if (!store.enabled && !store.lockedNow) {
             before = null
             unlock()
             return
         }
 
-        val watching = power.isInteractive && !dreaming && !launcherInFront && !lock.isShown
+        val watching = store.enabled && power.isInteractive && !dreaming && !launcherInFront && !lock.isShown
         if (watching) store.watch(seconds)
         if (now - lastSave >= SAVE_MILLIS) {
             lastSave = now
@@ -104,6 +107,18 @@ class TimeLimitService : AccessibilityService() {
     }
 
     private fun apply() {
+        if (store.lockedNow) {
+            warning.hide()
+            lock.show(Lock.Now, store, onAllow = {
+                store.lockedNow = false
+                unlock()
+                // O tempo do dia também pode ter acabado.
+                onTick()
+            })
+            if (power.isInteractive) stopWhatIsPlaying()
+            return
+        }
+        if (lock.shown == Lock.Now) unlock()
         val remaining = store.remaining
         if (remaining.isBlocked) {
             if (lock.shown !is Lock.Time) {
@@ -199,6 +214,19 @@ class TimeLimitService : AccessibilityService() {
         fun editing(open: Boolean) {
             editing = open
             if (!open) refresh()
+        }
+
+        val isRunning: Boolean get() = connected != null
+
+        /** Com a tela coberta por nós, nenhuma outra cobertura pode esconder o aviso e o teclado da senha. */
+        val isLocking: Boolean get() = connected?.lock?.isShown == true
+
+        /** Mantém o serviço ligado enquanto houver limite ou celular para atender. */
+        fun sync(context: Context) {
+            val store = LimitStore.of(context)
+            val switch = HomeButtonSwitch(context, TimeLimitService::class.java)
+            val on = store.enabled || store.remoteOn || store.lockedNow
+            if (switch.isAllowed && switch.isOn != on) switch.set(on)
         }
 
         /** Aplica na hora uma mudança feita nos ajustes. */

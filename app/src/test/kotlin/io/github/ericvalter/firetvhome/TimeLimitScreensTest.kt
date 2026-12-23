@@ -35,6 +35,7 @@ import io.github.ericvalter.firetvhome.domain.LimitRules
 import io.github.ericvalter.firetvhome.limit.LimitStore
 import io.github.ericvalter.firetvhome.limit.ResetLimitReceiver
 import io.github.ericvalter.firetvhome.limit.TimeLimitService
+import io.github.ericvalter.firetvhome.remote.RemoteControl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -156,6 +157,17 @@ class TimeLimitScreensTest {
             compose.onNodeWithText("Trocar a senha").requestFocus()
             compose.waitForIdle()
             screenshot("limite-regras-fim")
+
+            // O código do celular leva ao endereço da TV e pode ser desligado.
+            pressOk("Controlar pelo celular")
+            assertTrue(store.remoteOn)
+            val remote = RemoteControl.of(app)
+            assertEquals(8765, remote.port)
+            remote.url?.let { url -> assertTrue(url.endsWith(":8765/${store.remoteKey}/")) }
+            screenshot("limite-celular-sem-rede")
+            pressOk("Desligar o controle pelo celular")
+            assertFalse(store.remoteOn)
+            assertNull(remote.port)
 
             // Sair e voltar pede a senha.
             it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }

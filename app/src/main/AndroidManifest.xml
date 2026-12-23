@@ -16,6 +16,9 @@
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Página do limite de tempo para o celular, só na rede de casa. O app não acessa a internet. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="false"
         android:banner="@drawable/banner"

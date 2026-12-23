@@ -28,6 +28,30 @@ class LimitStore private constructor(private val app: Context) {
         get() = prefs.getBoolean("proteger_configuracoes", true)
         set(value) = prefs.edit { putBoolean("proteger_configuracoes", value) }
 
+    /** Bloqueio pedido pelo celular. Vale até alguém tirar, com ou sem limite ligado. */
+    var lockedNow: Boolean
+        get() = prefs.getBoolean("bloqueada_agora", false)
+        set(value) = prefs.edit { putBoolean("bloqueada_agora", value) }
+
+    /** Desligar troca a chave e a sessão, e os celulares conectados perdem o acesso. */
+    var remoteOn: Boolean
+        get() = prefs.getBoolean("celular", false)
+        set(value) = prefs.edit {
+            putBoolean("celular", value)
+            if (!value) {
+                remove(REMOTE_KEY)
+                remove(REMOTE_SESSION)
+            }
+        }
+
+    val remoteKey: String get() = secret(REMOTE_KEY)
+
+    /** Entregue a quem acerta a senha. Trocar a senha obriga os celulares a entrar de novo. */
+    val remoteSession: String get() = secret(REMOTE_SESSION)
+
+    private fun secret(name: String): String =
+        prefs.getString(name, null) ?: Pin.secret().also { prefs.edit { putString(name, it) } }
+
     val hasPin: Boolean get() = prefs.contains(PIN)
 
     var rules: LimitRules
@@ -85,10 +109,11 @@ class LimitStore private constructor(private val app: Context) {
     fun setPin(pin: String) = prefs.edit {
         putString(PIN, Pin.seal(pin))
         putString("fuso", ZoneId.systemDefault().id)
+        remove(REMOTE_SESSION)
     }
 
     /** Nulo quando a senha está certa; senão, o texto a mostrar. */
-    fun checkPin(pin: String): String? {
+    fun checkPin(pin: String, attempts: PinAttempts = this.attempts): String? {
         val now = SystemClock.elapsedRealtime()
         val wait = attempts.waitSeconds(now)
         if (wait > 0) return "Muitas senhas erradas. Espere $wait segundos."
@@ -104,14 +129,18 @@ class LimitStore private constructor(private val app: Context) {
     /** Saída de emergência: desliga e esquece a senha, sem apagar as regras. */
     fun turnOffAndForgetPin() {
         attempts.succeeded()
+        remoteOn = false
         prefs.edit {
             putBoolean("ligado", false)
+            putBoolean("bloqueada_agora", false)
             remove(PIN)
         }
     }
 
     companion object {
         private const val PIN = "senha"
+        private const val REMOTE_KEY = "celular_chave"
+        private const val REMOTE_SESSION = "celular_sessao"
         private const val NO_LIMIT = -1
 
         private var instance: LimitStore? = null

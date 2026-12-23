@@ -7,11 +7,12 @@ import java.security.SecureRandom
 object Pin {
     const val LENGTH = 4
 
-    fun seal(pin: String, salt: String = newSalt()): String = "$salt:${digest(salt + pin)}"
+    fun seal(pin: String, salt: String = secret()): String = "$salt:${digest(salt + pin)}"
 
     fun matches(pin: String, sealed: String): Boolean = seal(pin, sealed.substringBefore(':')) == sealed
 
-    private fun newSalt() = hex(ByteArray(16).also(SecureRandom()::nextBytes))
+    /** 128 bits aleatórios. */
+    fun secret(): String = hex(ByteArray(16).also(SecureRandom()::nextBytes))
 
     private fun digest(text: String) = hex(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
 
