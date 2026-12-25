@@ -14,6 +14,9 @@ object AppCatalog {
     /** O cartão que abre a área de jogos. Entra na fileira e na escolha como se fosse um app. */
     val GAMES = AppEntry(packageName = "jogos", activity = "", label = "Jogos", forTv = true)
 
+    /** O app Xbox para Fire TV, que roda jogos pela nuvem. */
+    const val XBOX = "gamepass.fire.tv"
+
     /** Uma entrada por app, preferindo a de TV, em ordem alfabética. */
     fun arrange(entries: List<AppEntry>, ownPackage: String): List<AppEntry> {
         val collator = Collator.getInstance()

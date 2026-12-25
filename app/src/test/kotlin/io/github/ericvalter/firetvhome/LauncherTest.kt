@@ -396,11 +396,32 @@ class LauncherTest {
     }
 
     @Test
-    fun `quem ja tinha escolhido apps ganha o cartao Jogos uma vez`() {
+    fun `quem ja tinha escolhido apps ganha Jogos e Xbox uma vez`() {
         app.getSharedPreferences("apps_escolhidos", 0).edit().putString("pacotes", "teste.netflix").commit()
-        assertEquals(listOf("teste.netflix", "jogos"), ChosenApps(app).load())
+        assertEquals(listOf("teste.netflix", "jogos", "gamepass.fire.tv"), ChosenApps(app).load())
         ChosenApps(app).save(listOf("teste.netflix"))
         assertEquals(listOf("teste.netflix"), ChosenApps(app).load())
+    }
+
+    @Test
+    fun `quem ja conhecia Jogos ganha so o Xbox, sem repetir`() {
+        val prefs = app.getSharedPreferences("apps_escolhidos", 0)
+        prefs.edit().putBoolean("conhece_jogos", true).putString("pacotes", "teste.netflix").commit()
+        assertEquals(listOf("teste.netflix", "gamepass.fire.tv"), ChosenApps(app).load())
+        prefs.edit().putString("pacotes", "gamepass.fire.tv\nteste.netflix").commit()
+        assertEquals(listOf("gamepass.fire.tv", "teste.netflix"), ChosenApps(app).load())
+    }
+
+    @Test
+    fun `Xbox instalado aparece no carrossel e abre`() {
+        install("Xbox", 0xFF107C10)
+        launcher {
+            repeat(7) { press(Key.DirectionRight) }
+            assertCentered("Xbox")
+            screenshot("inicio-xbox")
+            press(Key.DirectionCenter)
+            assertEquals(ComponentName("teste.xbox", "Main"), shadowOf(app).nextStartedActivity.component)
+        }
     }
 
     @Test

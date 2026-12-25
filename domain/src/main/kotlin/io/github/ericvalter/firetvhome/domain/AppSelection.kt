@@ -18,6 +18,7 @@ object AppSelection {
         Preset(setOf("com.amazon.firetv.youtube"), setOf("youtube")),
         Preset(setOf("com.hbo.hbonow", "com.wbd.stream"), setOf("hbo max", "max")),
         Preset(setOf("com.apple.atve.amazon.appletv"), setOf("apple tv", "apple tv+")),
+        Preset(setOf(AppCatalog.XBOX), setOf("xbox")),
         Preset(setOf(AppCatalog.GAMES.packageName), emptySet()),
     )
 
